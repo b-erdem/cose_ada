@@ -2,6 +2,9 @@ with "cose_ada.gpr";
 
 project Test_COSE is
 
+   type OS_Kind is ("macos", "linux", "windows");
+   Host_OS : OS_Kind := external ("HOST_OS", "macos");
+
    for Source_Dirs use ("test");
    for Object_Dir use "bin";
    for Main use ("test_cose_mac0.adb", "test_cose_sign1.adb",
@@ -17,9 +20,14 @@ project Test_COSE is
    end Compiler;
 
    package Linker is
-      for Switches ("Ada") use
-        ("-g",
-         "-L/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib");
+      case Host_OS is
+         when "macos" =>
+            for Switches ("Ada") use
+              ("-g",
+               "-L/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/lib");
+         when "linux" | "windows" =>
+            for Switches ("Ada") use ("-g");
+      end case;
    end Linker;
 
 end Test_COSE;
