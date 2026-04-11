@@ -3,12 +3,104 @@
 
 with CBOR.Encoding;
 with COSE.Headers;
+with SPARKNaCl;
+with SPARKNaCl.Hashing.SHA512;
 
 package body COSE.Mac0 is
 
    pragma SPARK_Mode;
 
    use type Interfaces.Unsigned_8;
+   use type SE.Stream_Element;
+   use type SPARKNaCl.I32;
+   use type SPARKNaCl.Byte;
+
+   ---------------------------------------------------------------------------
+   --  HMAC-SHA-512 (one-shot, using SPARKNaCl SHA-512)
+   ---------------------------------------------------------------------------
+
+   SHA512_Block_Len  : constant := 128;
+   SHA512_Digest_Len : constant Offset := 64;
+
+   --  Maximum input for the inner hash: block(128) + structure(8192)
+   Max_Inner_Len : constant := SHA512_Block_Len + Max_Structure_Length;
+
+   procedure HMAC_SHA512_Compute
+     (Key     : Byte_Array;
+      Message : Byte_Array;
+      Msg_Len : Offset;
+      Digest  : out Byte_Array)
+     with Pre  => Key'First >= 0
+                  and then Key'Length >= Min_Key_Length
+                  and then Message'First = 1
+                  and then Msg_Len >= 0
+                  and then Msg_Len <= Max_Structure_Length
+                  and then Message'Length >= Msg_Len
+                  and then Digest'First = 1
+                  and then Digest'Length = SHA512_Digest_Len
+   is
+      use SPARKNaCl;
+      use SPARKNaCl.Hashing.SHA512;
+
+      IL : constant I32 := I32 (Msg_Len);
+
+      --  Padded key (128 bytes)
+      K0 : Byte_Seq (0 .. 127) := [others => 0];
+
+      --  Inner input: ipad_key(128) || message
+      Inner_Input : Byte_Seq (0 .. 127 + IL) := [others => 0];
+      Inner_Digest : SPARKNaCl.Hashing.SHA512.Digest := [others => 0];
+
+      --  Outer input: opad_key(128) || inner_digest(64)
+      Outer_Input : Byte_Seq (0 .. 191) := [others => 0];
+      Outer_Digest : SPARKNaCl.Hashing.SHA512.Digest := [others => 0];
+   begin
+      Digest := [others => 0];
+
+      --  Step 1: Derive K0 (pad or hash the key)
+      if Key'Length > 128 then
+         --  Hash the key to 64 bytes, then pad to 128
+         declare
+            Key_N : Byte_Seq (0 .. I32 (Key'Length) - 1) := [others => 0];
+            Key_H : SPARKNaCl.Hashing.SHA512.Digest;
+         begin
+            for I in Key'Range loop
+               Key_N (I32 (I - Key'First)) := SPARKNaCl.Byte (Key (I));
+            end loop;
+            Hash (Key_H, Key_N);
+            K0 (0 .. 63) := Key_H;
+         end;
+      else
+         for I in Key'Range loop
+            K0 (I32 (I - Key'First)) := SPARKNaCl.Byte (Key (I));
+         end loop;
+      end if;
+
+      --  Step 2: Build inner input = (K0 XOR ipad) || message
+      for I in K0'Range loop
+         Inner_Input (I) := K0 (I) xor 16#36#;
+      end loop;
+      for I in I32 range 0 .. IL - 1 loop
+         Inner_Input (128 + I) := SPARKNaCl.Byte (Message (Offset (I) + 1));
+      end loop;
+
+      --  Step 3: Hash inner
+      Hash (Inner_Digest, Inner_Input);
+
+      --  Step 4: Build outer input = (K0 XOR opad) || inner_digest
+      for I in K0'Range loop
+         Outer_Input (I) := K0 (I) xor 16#5C#;
+      end loop;
+      Outer_Input (128 .. 191) := Inner_Digest;
+
+      --  Step 5: Hash outer
+      Hash (Outer_Digest, Outer_Input);
+
+      --  Step 6: Copy result to output
+      for I in I32 range 0 .. 63 loop
+         Digest (Offset (I) + 1) := SE.Stream_Element (Outer_Digest (I));
+      end loop;
+   end HMAC_SHA512_Compute;
 
    --  Append CBOR-encoded data to a Write_Buffer.
    --  CBOR encoding functions return arrays whose 'First the prover
@@ -157,8 +249,12 @@ package body COSE.Mac0 is
       Key          : Byte_Array;
       External_AAD : Byte_Array;
       Msg          : out COSE_Mac0_Message;
-      Status       : out COSE_Status)
+      Status       : out COSE_Status;
+      Alg          : Algorithm_Id := Alg_HS256)
    is
+      Use_Alg : constant Algorithm_Id :=
+        (if Alg = Alg_HS256 or Alg = Alg_HS512 then Alg else Alg_HS256);
+
       Prot_Buf : Byte_Array (1 .. Max_Protected_Len) := [others => 0];
       Prot_Len : Offset;
       S        : COSE_Status;
@@ -166,10 +262,28 @@ package body COSE.Mac0 is
       Structure_Buf : Byte_Array (1 .. Max_Structure_Length) := [others => 0];
       Structure_Len : Offset;
 
-      Tag_Digest : HMAC_SHA256.HMAC_Digest;
+      Tag_Digest_256 : HMAC_SHA256.HMAC_Digest;
    begin
+      --  Reject unsupported algorithms
+      if Alg /= Alg_HS256 and then Alg /= Alg_HS512 then
+         Msg := (Protected_Header   => (Alg       => Alg_None,
+                                        Kid       => [others => 0],
+                                        Kid_Length => 0),
+                 Protected_Encoded  => [others => 0],
+                 Protected_Len      => 0,
+                 Unprotected_Header => (Alg       => Alg_None,
+                                        Kid       => [others => 0],
+                                        Kid_Length => 0),
+                 Payload            => [others => 0],
+                 Payload_Length     => 0,
+                 Tag                => [others => 0],
+                 Tag_Length         => 0);
+         Status := COSE_Err_Invalid_Algorithm;
+         return;
+      end if;
+
       --  Initialize output
-      Msg := (Protected_Header   => (Alg       => Alg_HS256,
+      Msg := (Protected_Header   => (Alg       => Use_Alg,
                                      Kid       => [others => 0],
                                      Kid_Length => 0),
               Protected_Encoded  => [others => 0],
@@ -182,7 +296,7 @@ package body COSE.Mac0 is
               Tag                => [others => 0],
               Tag_Length         => 0);
 
-      --  Step 1: Encode protected header {1: 5} (alg = HS256)
+      --  Step 1: Encode protected header
       COSE.Headers.Encode_Protected
         (Hdr    => Msg.Protected_Header,
          Output => Prot_Buf,
@@ -217,23 +331,34 @@ package body COSE.Mac0 is
          return;
       end if;
 
-      --  Step 3: Compute HMAC-SHA-256 over the Mac_structure CBOR
-      if Structure_Len > 0
-        and then Interfaces.Unsigned_64 (Structure_Len) <=
-          SHA256.Max_Message_Bytes
-            - Interfaces.Unsigned_64 (SHA256.Block_Length)
-      then
-         HMAC_SHA256.Compute
+      --  Step 3: Compute HMAC over the Mac_structure CBOR
+      if Use_Alg = Alg_HS512 then
+         --  HMAC-SHA-512 → 64-byte tag
+         HMAC_SHA512_Compute
            (Key     => Key,
-            Message => Structure_Buf (1 .. Structure_Len),
-            Digest  => Tag_Digest);
+            Message => Structure_Buf,
+            Msg_Len => Structure_Len,
+            Digest  => Msg.Tag (1 .. SHA512_Digest_Len));
+         Msg.Tag_Length := SHA512_Digest_Len;
       else
-         Status := COSE_Err_Buffer_Too_Small;
-         return;
-      end if;
+         --  HMAC-SHA-256 → 32-byte tag
+         if Structure_Len > 0
+           and then Interfaces.Unsigned_64 (Structure_Len) <=
+             SHA256.Max_Message_Bytes
+               - Interfaces.Unsigned_64 (SHA256.Block_Length)
+         then
+            HMAC_SHA256.Compute
+              (Key     => Key,
+               Message => Structure_Buf (1 .. Structure_Len),
+               Digest  => Tag_Digest_256);
+         else
+            Status := COSE_Err_Buffer_Too_Small;
+            return;
+         end if;
 
-      Msg.Tag (1 .. SHA256.Digest_Length) := Tag_Digest;
-      Msg.Tag_Length := SHA256.Digest_Length;
+         Msg.Tag (1 .. SHA256.Digest_Length) := Tag_Digest_256;
+         Msg.Tag_Length := SHA256.Digest_Length;
+      end if;
 
       Status := COSE_OK;
    end Create;
@@ -248,15 +373,22 @@ package body COSE.Mac0 is
       External_AAD : Byte_Array;
       Status       : out COSE_Status)
    is
+      --  Determine which algorithm to use
+      Msg_Alg : constant Algorithm_Id :=
+        (if Msg.Protected_Header.Alg = Alg_HS256
+           or Msg.Protected_Header.Alg = Alg_HS512
+         then Msg.Protected_Header.Alg
+         elsif Msg.Unprotected_Header.Alg = Alg_HS256
+           or Msg.Unprotected_Header.Alg = Alg_HS512
+         then Msg.Unprotected_Header.Alg
+         else Alg_None);
+
       Structure_Buf : Byte_Array (1 .. Max_Structure_Length) := [others => 0];
       Structure_Len : Offset;
       S             : COSE_Status;
-      Expected_Tag  : HMAC_SHA256.HMAC_Digest;
    begin
-      --  Verify algorithm (check protected first, then unprotected)
-      if Msg.Protected_Header.Alg /= Alg_HS256
-        and then Msg.Unprotected_Header.Alg /= Alg_HS256
-      then
+      --  Verify algorithm
+      if Msg_Alg /= Alg_HS256 and then Msg_Alg /= Alg_HS512 then
          Status := COSE_Err_Invalid_Algorithm;
          return;
       end if;
@@ -276,28 +408,63 @@ package body COSE.Mac0 is
          return;
       end if;
 
-      --  Recompute HMAC
-      if Structure_Len > 0
-        and then Interfaces.Unsigned_64 (Structure_Len) <=
-          SHA256.Max_Message_Bytes
-            - Interfaces.Unsigned_64 (SHA256.Block_Length)
-      then
-         HMAC_SHA256.Compute
-           (Key     => Key,
-            Message => Structure_Buf (1 .. Structure_Len),
-            Digest  => Expected_Tag);
+      --  Recompute HMAC and compare
+      if Msg_Alg = Alg_HS512 then
+         --  HMAC-SHA-512 verification
+         if Msg.Tag_Length /= SHA512_Digest_Len then
+            Status := COSE_Err_Verification_Failed;
+            return;
+         end if;
+         declare
+            Expected : Byte_Array (1 .. SHA512_Digest_Len) := [others => 0];
+            Diff     : SE.Stream_Element := 0;
+         begin
+            HMAC_SHA512_Compute
+              (Key     => Key,
+               Message => Structure_Buf,
+               Msg_Len => Structure_Len,
+               Digest  => Expected);
+            --  Constant-time comparison
+            for I in Offset range 1 .. SHA512_Digest_Len loop
+               Diff := Diff or (Msg.Tag (I) xor Expected (I));
+            end loop;
+            if Diff = 0 then
+               Status := COSE_OK;
+            else
+               Status := COSE_Err_Verification_Failed;
+            end if;
+         end;
       else
-         Status := COSE_Err_Buffer_Too_Small;
-         return;
-      end if;
+         --  HMAC-SHA-256 verification
+         if Msg.Tag_Length /= SHA256.Digest_Length then
+            Status := COSE_Err_Verification_Failed;
+            return;
+         end if;
+         declare
+            Expected_Tag : HMAC_SHA256.HMAC_Digest;
+         begin
+            if Structure_Len > 0
+              and then Interfaces.Unsigned_64 (Structure_Len) <=
+                SHA256.Max_Message_Bytes
+                  - Interfaces.Unsigned_64 (SHA256.Block_Length)
+            then
+               HMAC_SHA256.Compute
+                 (Key     => Key,
+                  Message => Structure_Buf (1 .. Structure_Len),
+                  Digest  => Expected_Tag);
+            else
+               Status := COSE_Err_Buffer_Too_Small;
+               return;
+            end if;
 
-      --  Constant-time comparison
-      if HMAC_SHA256.Equal
-           (Msg.Tag (1 .. SHA256.Digest_Length), Expected_Tag)
-      then
-         Status := COSE_OK;
-      else
-         Status := COSE_Err_Verification_Failed;
+            if HMAC_SHA256.Equal
+                 (Msg.Tag (1 .. SHA256.Digest_Length), Expected_Tag)
+            then
+               Status := COSE_OK;
+            else
+               Status := COSE_Err_Verification_Failed;
+            end if;
+         end;
       end if;
    end Verify;
 

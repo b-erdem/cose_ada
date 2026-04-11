@@ -370,6 +370,139 @@ begin
       end;
    end;
 
+   --  Test 10: Malformed CBOR input
+   Put_Line ("");
+   Put_Line ("Test 10: Malformed CBOR input");
+   declare
+      --  Random garbage bytes
+      Bad_CBOR : constant Byte_Array (0 .. 7) :=
+        [16#FF#, 16#FE#, 16#00#, 16#01#, 16#02#, 16#03#, 16#04#, 16#05#];
+      Dec_Msg : COSE_Mac0_Message;
+   begin
+      Mac0.Decode (Bad_CBOR, Dec_Msg, Status);
+      Check ("Malformed CBOR: Decode fails",
+             Status /= COSE_OK);
+   end;
+
+   --  Truncated COSE message (valid tag + array header, then nothing)
+   declare
+      Truncated : constant Byte_Array (0 .. 2) :=
+        [16#D1#, 16#84#, 16#40#];  --  tag(17), array(4), bstr(0) - incomplete
+      Dec_Msg : COSE_Mac0_Message;
+   begin
+      Mac0.Decode (Truncated, Dec_Msg, Status);
+      Check ("Truncated CBOR: Decode fails",
+             Status /= COSE_OK);
+   end;
+
+   --  Test 11: HS512 Create + Verify roundtrip
+   Put_Line ("");
+   Put_Line ("Test 11: HS512 Create + Verify roundtrip");
+   declare
+      HS512_Msg : COSE_Mac0_Message;
+      Empty_AAD : constant Byte_Array (1 .. 0) := [others => 0];
+   begin
+      Mac0.Create
+        (Payload      => Payload,
+         Key          => Key_16,
+         External_AAD => Empty_AAD,
+         Msg          => HS512_Msg,
+         Status       => Status,
+         Alg          => Alg_HS512);
+      Check ("HS512: Create succeeds", Status = COSE_OK);
+
+      if Status = COSE_OK then
+         Check ("HS512: Tag length = 64", HS512_Msg.Tag_Length = 64);
+         Check ("HS512: Algorithm = HS512",
+                HS512_Msg.Protected_Header.Alg = Alg_HS512);
+
+         Mac0.Verify
+           (Msg          => HS512_Msg,
+            Key          => Key_16,
+            External_AAD => Empty_AAD,
+            Status       => Status);
+         Check ("HS512: Verify succeeds", Status = COSE_OK);
+
+         --  Verify with wrong key fails
+         Mac0.Verify
+           (Msg          => HS512_Msg,
+            Key          => Wrong_Key,
+            External_AAD => Empty_AAD,
+            Status       => Status);
+         Check ("HS512: Wrong key fails",
+                Status = COSE_Err_Verification_Failed);
+      end if;
+   end;
+
+   --  Test 12: HS512 Encode + Decode roundtrip
+   Put_Line ("");
+   Put_Line ("Test 12: HS512 Encode + Decode roundtrip");
+   declare
+      HS512_Msg : COSE_Mac0_Message;
+      Dec_Msg   : COSE_Mac0_Message;
+      Empty_AAD : constant Byte_Array (1 .. 0) := [others => 0];
+      Encoded   : Byte_Array (1 .. Max_Message_Length) := [others => 0];
+      Enc_Len   : Offset;
+   begin
+      Mac0.Create
+        (Payload      => Payload,
+         Key          => Key_16,
+         External_AAD => Empty_AAD,
+         Msg          => HS512_Msg,
+         Status       => Status,
+         Alg          => Alg_HS512);
+      if Status = COSE_OK then
+         Mac0.Encode (HS512_Msg, Encoded, Enc_Len, Status);
+         Check ("HS512: Encode succeeds", Status = COSE_OK);
+
+         if Status = COSE_OK and then Enc_Len > 0 then
+            Mac0.Decode (Encoded (1 .. Enc_Len), Dec_Msg, Status);
+            Check ("HS512: Decode succeeds", Status = COSE_OK);
+
+            if Status = COSE_OK then
+               Check ("HS512: Decoded alg = HS512",
+                      Dec_Msg.Protected_Header.Alg = Alg_HS512);
+               Check ("HS512: Decoded tag length = 64",
+                      Dec_Msg.Tag_Length = 64);
+
+               Mac0.Verify
+                 (Msg          => Dec_Msg,
+                  Key          => Key_16,
+                  External_AAD => Empty_AAD,
+                  Status       => Status);
+               Check ("HS512: Verify decoded succeeds", Status = COSE_OK);
+            end if;
+         end if;
+      end if;
+   end;
+
+   --  Test 13: Invalid algorithm in message
+   Put_Line ("");
+   Put_Line ("Test 13: Invalid algorithm in decoded message");
+   declare
+      --  Create a valid message, then tamper with the algorithm
+      Tampered_Msg : COSE_Mac0_Message;
+      Empty_AAD : constant Byte_Array (1 .. 0) := [others => 0];
+   begin
+      Mac0.Create
+        (Payload      => Payload,
+         Key          => Key_16,
+         External_AAD => Empty_AAD,
+         Msg          => Tampered_Msg,
+         Status       => Status);
+      if Status = COSE_OK then
+         --  Set algorithm to EdDSA (wrong for Mac0)
+         Tampered_Msg.Protected_Header.Alg := Alg_EdDSA;
+         Mac0.Verify
+           (Msg          => Tampered_Msg,
+            Key          => Key_16,
+            External_AAD => Empty_AAD,
+            Status       => Status);
+         Check ("Wrong algorithm: Verify fails",
+                Status = COSE_Err_Invalid_Algorithm);
+      end if;
+   end;
+
    --  Summary
    Put_Line ("");
    Put_Line ("=== Results ===");

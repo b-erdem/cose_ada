@@ -448,6 +448,60 @@ begin
       end;
    end;
 
+   --  Test 10: Malformed CBOR input
+   Put_Line ("");
+   Put_Line ("Test 10: Malformed CBOR input");
+   declare
+      Bad_CBOR : constant Byte_Array (0 .. 7) :=
+        [16#FF#, 16#FE#, 16#00#, 16#01#, 16#02#, 16#03#, 16#04#, 16#05#];
+      Dec_Msg : COSE_Encrypt0_Message;
+   begin
+      Encrypt0.Decode (Bad_CBOR, Dec_Msg, Status);
+      Check ("Malformed CBOR: Decode fails",
+             Status /= COSE_OK);
+   end;
+
+   declare
+      Truncated : constant Byte_Array (0 .. 2) :=
+        [16#D0#, 16#83#, 16#40#];  --  tag(16), array(3), bstr(0) - incomplete
+      Dec_Msg : COSE_Encrypt0_Message;
+   begin
+      Encrypt0.Decode (Truncated, Dec_Msg, Status);
+      Check ("Truncated CBOR: Decode fails",
+             Status /= COSE_OK);
+   end;
+
+   --  Test 11: Invalid algorithm in message
+   Put_Line ("");
+   Put_Line ("Test 11: Invalid algorithm in decoded message");
+   declare
+      Tampered_Msg : COSE_Encrypt0_Message;
+      Empty_AAD : constant Byte_Array (1 .. 0) := [others => 0];
+      PT      : Byte_Array (1 .. Max_Payload_Length) := [others => 0];
+      PT_Len  : Offset;
+   begin
+      Encrypt0.Create
+        (Payload      => Payload,
+         Key          => Key,
+         Nonce        => Nonce,
+         External_AAD => Empty_AAD,
+         Msg          => Tampered_Msg,
+         Status       => Status);
+      if Status = COSE_OK then
+         --  Set algorithm to EdDSA (wrong for Encrypt0)
+         Tampered_Msg.Protected_Header.Alg := Alg_EdDSA;
+         Encrypt0.Open
+           (Msg              => Tampered_Msg,
+            Key              => Key,
+            External_AAD     => Empty_AAD,
+            Plaintext        => PT,
+            Plaintext_Length => PT_Len,
+            Status           => Status);
+         Check ("Wrong algorithm: Open fails",
+                Status = COSE_Err_Invalid_Algorithm);
+      end if;
+   end;
+
    --  Summary
    Put_Line ("");
    Put_Line ("=== Results ===");

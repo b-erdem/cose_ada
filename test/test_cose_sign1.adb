@@ -449,6 +449,55 @@ begin
       end;
    end;
 
+   --  Test 11: Malformed CBOR input
+   Put_Line ("");
+   Put_Line ("Test 11: Malformed CBOR input");
+   declare
+      Bad_CBOR : constant Byte_Array (0 .. 7) :=
+        [16#FF#, 16#FE#, 16#00#, 16#01#, 16#02#, 16#03#, 16#04#, 16#05#];
+      Dec_Msg : COSE_Sign1_Message;
+   begin
+      Sign1.Decode (Bad_CBOR, Dec_Msg, Status);
+      Check ("Malformed CBOR: Decode fails",
+             Status /= COSE_OK);
+   end;
+
+   declare
+      Truncated : constant Byte_Array (0 .. 2) :=
+        [16#D2#, 16#84#, 16#40#];  --  tag(18), array(4), bstr(0) - incomplete
+      Dec_Msg : COSE_Sign1_Message;
+   begin
+      Sign1.Decode (Truncated, Dec_Msg, Status);
+      Check ("Truncated CBOR: Decode fails",
+             Status /= COSE_OK);
+   end;
+
+   --  Test 12: Invalid algorithm in message
+   Put_Line ("");
+   Put_Line ("Test 12: Invalid algorithm in decoded message");
+   declare
+      Tampered_Msg : COSE_Sign1_Message;
+      Empty_AAD : constant Byte_Array (1 .. 0) := [others => 0];
+   begin
+      Sign1.Create
+        (Payload      => Payload,
+         SK_Seed      => SK_Seed,
+         External_AAD => Empty_AAD,
+         Msg          => Tampered_Msg,
+         Status       => Status);
+      if Status = COSE_OK then
+         --  Set algorithm to HS256 (wrong for Sign1)
+         Tampered_Msg.Protected_Header.Alg := Alg_HS256;
+         Sign1.Verify
+           (Msg          => Tampered_Msg,
+            PK_Bytes     => PK_Correct,
+            External_AAD => Empty_AAD,
+            Status       => Status);
+         Check ("Wrong algorithm: Verify fails",
+                Status = COSE_Err_Invalid_Algorithm);
+      end if;
+   end;
+
    --  Summary
    Put_Line ("");
    Put_Line ("=== Results ===");

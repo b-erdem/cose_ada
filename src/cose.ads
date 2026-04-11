@@ -139,6 +139,94 @@ package COSE is
    end record;
 
    ---------------------------------------------------------------------------
+   --  Multi-recipient constants and types (Phase 4)
+   ---------------------------------------------------------------------------
+
+   Max_Signers    : constant := 8;
+   Max_Recipients : constant := 8;
+
+   --  COSE_Signature sub-structure for COSE_Sign (RFC 9052 Section 4.1)
+   type COSE_Signer is record
+      Protected_Header   : Header_Map;
+      Protected_Encoded  : Byte_Array (1 .. Max_Protected_Len)
+                             := [others => 0];
+      Protected_Len      : Offset := 0;
+      Unprotected_Header : Header_Map;
+      Signature          : Byte_Array (1 .. Max_Signature_Length)
+                             := [others => 0];
+      Signature_Length   : Offset := 0;
+   end record;
+
+   type Signer_Index is range 1 .. Max_Signers;
+   type Signer_Array is array (Signer_Index) of COSE_Signer;
+
+   --  COSE_Sign message (RFC 9052 Section 4.1)
+   --  Tag 98: [protected, unprotected, payload, [+COSE_Signature]]
+   type COSE_Sign_Message is record
+      Protected_Header   : Header_Map;
+      Protected_Encoded  : Byte_Array (1 .. Max_Protected_Len)
+                             := [others => 0];
+      Protected_Len      : Offset := 0;
+      Unprotected_Header : Header_Map;
+      Payload            : Byte_Array (1 .. Max_Payload_Length)
+                             := [others => 0];
+      Payload_Length     : Offset := 0;
+      Signers            : Signer_Array;
+      Signer_Count       : Offset := 0;
+   end record;
+
+   --  COSE_recipient sub-structure for COSE_Mac and COSE_Encrypt
+   type COSE_Recipient is record
+      Protected_Header   : Header_Map;
+      Protected_Encoded  : Byte_Array (1 .. Max_Protected_Len)
+                             := [others => 0];
+      Protected_Len      : Offset := 0;
+      Unprotected_Header : Header_Map;
+      Ciphertext         : Byte_Array (1 .. Max_Ciphertext_Length)
+                             := [others => 0];
+      Ciphertext_Length  : Offset := 0;
+   end record;
+
+   type Recipient_Index is range 1 .. Max_Recipients;
+   type Recipient_Array is array (Recipient_Index) of COSE_Recipient;
+
+   --  COSE_Mac message (RFC 9052 Section 6.1)
+   --  Tag 97: [protected, unprotected, payload, tag, [+COSE_recipient]]
+   type COSE_Mac_Message is record
+      Protected_Header   : Header_Map;
+      Protected_Encoded  : Byte_Array (1 .. Max_Protected_Len)
+                             := [others => 0];
+      Protected_Len      : Offset := 0;
+      Unprotected_Header : Header_Map;
+      Payload            : Byte_Array (1 .. Max_Payload_Length)
+                             := [others => 0];
+      Payload_Length     : Offset := 0;
+      Tag                : Byte_Array (1 .. Max_Tag_Length)
+                             := [others => 0];
+      Tag_Length         : Offset := 0;
+      Recipients         : Recipient_Array;
+      Recipient_Count    : Offset := 0;
+   end record;
+
+   --  COSE_Encrypt message (RFC 9052 Section 5.1)
+   --  Tag 96: [protected, unprotected, ciphertext, [+COSE_recipient]]
+   type COSE_Encrypt_Message is record
+      Protected_Header   : Header_Map;
+      Protected_Encoded  : Byte_Array (1 .. Max_Protected_Len)
+                             := [others => 0];
+      Protected_Len      : Offset := 0;
+      Unprotected_Header : Header_Map;
+      IV                 : Byte_Array (1 .. Max_IV_Length)
+                             := [others => 0];
+      IV_Length          : Offset := 0;
+      Ciphertext         : Byte_Array (1 .. Max_Ciphertext_Length)
+                             := [others => 0];
+      Ciphertext_Length  : Offset := 0;
+      Recipients         : Recipient_Array;
+      Recipient_Count    : Offset := 0;
+   end record;
+
+   ---------------------------------------------------------------------------
    --  Status codes
    ---------------------------------------------------------------------------
 

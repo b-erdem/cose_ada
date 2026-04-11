@@ -1,0 +1,93 @@
+--  Copyright (C) 2025 Baris Erdem <baris@erdem.dev>
+--  SPDX-License-Identifier: Apache-2.0
+
+--  COSE_Mac (RFC 9052 Section 6.1) — multi-recipient MAC.
+--
+--  Create: builds a COSE_Mac message with HMAC-SHA-256 tag and one
+--          direct-key recipient.
+--  Add_Recipient: adds an additional direct-key recipient.
+--  Verify: validates the MAC tag.
+--  Encode: serializes a COSE_Mac message to CBOR.
+--  Decode: parses CBOR into a COSE_Mac message.
+
+with CBOR;
+with CBOR.Decoding;
+with HMAC_SHA256;
+with SHA256;
+
+package COSE.Mac is
+
+   pragma SPARK_Mode;
+
+   use type Interfaces.Unsigned_64;
+
+   Min_Key_Length : constant := 16;
+
+   procedure Create
+     (Payload      : Byte_Array;
+      Key          : Byte_Array;
+      External_AAD : Byte_Array;
+      Msg          : out COSE_Mac_Message;
+      Status       : out COSE_Status;
+      Alg          : Algorithm_Id := Alg_HS256)
+     with Pre => Payload'First >= 0
+                 and then Payload'Length <= Max_Payload_Length
+                 and then Key'First >= 0
+                 and then Key'Length >= Min_Key_Length
+                 and then Key'Last <= HMAC_SHA256.Max_Data_Length
+                 and then Interfaces.Unsigned_64 (Key'Length) <=
+                   SHA256.Max_Message_Bytes
+                 and then External_AAD'First >= 0;
+
+   procedure Add_Recipient
+     (Msg    : in out COSE_Mac_Message;
+      Status : out COSE_Status)
+     with Pre => Msg.Recipient_Count >= 0
+                 and then Msg.Payload_Length >= 0
+                 and then Msg.Payload_Length <= Max_Payload_Length
+                 and then Msg.Protected_Len >= 0
+                 and then Msg.Protected_Len <= Max_Protected_Len;
+
+   procedure Verify
+     (Msg          : COSE_Mac_Message;
+      Key          : Byte_Array;
+      External_AAD : Byte_Array;
+      Status       : out COSE_Status)
+     with Pre => Key'First >= 0
+                 and then Key'Length >= Min_Key_Length
+                 and then Key'Last <= HMAC_SHA256.Max_Data_Length
+                 and then Interfaces.Unsigned_64 (Key'Length) <=
+                   SHA256.Max_Message_Bytes
+                 and then External_AAD'First >= 0
+                 and then Msg.Payload_Length >= 0
+                 and then Msg.Payload_Length <= Max_Payload_Length
+                 and then Msg.Protected_Len >= 0
+                 and then Msg.Protected_Len <= Max_Protected_Len
+                 and then Msg.Tag_Length > 0
+                 and then Msg.Tag_Length <= Max_Tag_Length;
+
+   procedure Encode
+     (Msg    : COSE_Mac_Message;
+      Output : out Byte_Array;
+      Length : out Offset;
+      Status : out COSE_Status)
+     with Pre  => Output'First = 1
+                  and then Output'Length >= Max_Message_Length
+                  and then Msg.Payload_Length >= 0
+                  and then Msg.Payload_Length <= Max_Payload_Length
+                  and then Msg.Protected_Len >= 0
+                  and then Msg.Protected_Len <= Max_Protected_Len
+                  and then Msg.Tag_Length >= 0
+                  and then Msg.Tag_Length <= Max_Tag_Length
+                  and then Msg.Recipient_Count >= 0,
+          Post => (if Status = COSE_OK then
+                     Length >= 0 and then Length <= Output'Length);
+
+   procedure Decode
+     (Data   : Byte_Array;
+      Msg    : out COSE_Mac_Message;
+      Status : out COSE_Status)
+     with Pre => Data'First >= 0
+                 and then Data'Last <= CBOR.Decoding.Max_Data_Length;
+
+end COSE.Mac;
