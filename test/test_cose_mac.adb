@@ -3,6 +3,7 @@
 
 --  Test program for COSE_Mac (multi-recipient) with HMAC-SHA-256.
 
+with Ada.Command_Line;
 with Ada.Text_IO;
 with Ada.Streams;
 with COSE;
@@ -246,6 +247,7 @@ begin
 
    if Fail_Count > 0 then
       Put_Line ("SOME TESTS FAILED!");
+      Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
    else
       Put_Line ("ALL TESTS PASSED.");
    end if;

@@ -14,6 +14,7 @@
 --    8. External AAD
 --    9. Derive_Public_Key consistency
 
+with Ada.Command_Line;
 with Ada.Text_IO;
 with Ada.Streams;
 with COSE;
@@ -506,6 +507,7 @@ begin
 
    if Fail_Count > 0 then
       Put_Line ("*** SOME TESTS FAILED ***");
+      Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
    else
       Put_Line ("All tests passed.");
    end if;

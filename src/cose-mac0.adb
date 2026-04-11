@@ -585,9 +585,9 @@ package body COSE.Mac0 is
               Tag                => [others => 0],
               Tag_Length         => 0);
 
-      --  Use Decode_All to parse the entire CBOR structure
+      --  Use Decode_All_Strict to reject trailing CBOR data
       declare
-         R : constant Decode_All_Result := Decode_All (Data);
+         R : constant Decode_All_Result := Decode_All_Strict (Data);
          Idx : Item_Count;
       begin
          if R.Status /= CBOR.OK then

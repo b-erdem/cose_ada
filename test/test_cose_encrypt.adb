@@ -3,6 +3,7 @@
 
 --  Test program for COSE_Encrypt (multi-recipient) with ChaCha20-Poly1305.
 
+with Ada.Command_Line;
 with Ada.Text_IO;
 with Ada.Streams;
 with COSE;
@@ -242,6 +243,7 @@ begin
 
    if Fail_Count > 0 then
       Put_Line ("SOME TESTS FAILED!");
+      Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
    else
       Put_Line ("ALL TESTS PASSED.");
    end if;

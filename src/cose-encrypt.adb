@@ -543,7 +543,7 @@ package body COSE.Encrypt is
               Recipient_Count    => 0);
 
       declare
-         R : constant Decode_All_Result := Decode_All (Data);
+         R : constant Decode_All_Result := Decode_All_Strict (Data);
          Idx : Item_Count;
       begin
          if R.Status /= CBOR.OK then
