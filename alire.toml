@@ -1,0 +1,19 @@
+name = "cose_ada"
+description = "SPARK-proved COSE (RFC 9052) library for Ada/SPARK"
+version = "0.1.0"
+
+authors = ["Baris Erdem"]
+maintainers = ["Baris Erdem <baris@erdem.dev>"]
+maintainers-logins = ["b-erdem"]
+licenses = "Apache-2.0"
+tags = ["cose", "rfc9052", "cbor", "security", "spark", "embedded", "iot", "webauthn"]
+
+long-description = """
+SPARK-proved COSE (CBOR Object Signing and Encryption, RFC 9052/9053)
+implementation for Ada 2022. Supports COSE_Mac0 with HMAC-SHA-256 and
+COSE_Sign1 with EdDSA. Uses cbor_ada for all CBOR operations. No heap
+allocation, suitable for embedded and safety-critical systems.
+"""
+
+[[depends-on]]
+sparknacl = "^4.0.1"
