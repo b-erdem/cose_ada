@@ -9,7 +9,7 @@
 --
 --  No heap allocation.  All buffers are bounded stack arrays.
 
-with Ada.Streams;
+with System.Storage_Elements;
 with Interfaces;  --  Visible to child packages (COSE.Mac0 etc.)
 pragma Warnings (Off, Interfaces);
 
@@ -18,10 +18,10 @@ package COSE is
    pragma Pure;
    pragma SPARK_Mode;
 
-   package SE renames Ada.Streams;
-   subtype Byte is SE.Stream_Element;
-   subtype Byte_Array is SE.Stream_Element_Array;
-   subtype Offset is SE.Stream_Element_Offset;
+   package SSE renames System.Storage_Elements;
+   subtype Byte is SSE.Storage_Element;
+   subtype Byte_Array is SSE.Storage_Array;
+   subtype Offset is SSE.Storage_Offset;
 
    use type Offset;
 
@@ -45,9 +45,6 @@ package COSE is
 
    Max_Protected_Len  : constant := 32;
    --  Protected header serialized size. {1: 5} = 3 bytes CBOR.
-
-   Max_Kid_Length      : constant := 64;
-   --  Key identifier maximum length.
 
    Max_Payload_Length  : constant := 4096;
    --  Maximum payload size.
@@ -74,8 +71,6 @@ package COSE is
 
    type Header_Map is record
       Alg        : Algorithm_Id := Alg_None;
-      Kid        : Byte_Array (1 .. Max_Kid_Length) := [others => 0];
-      Kid_Length  : Offset := 0;
    end record;
 
    ---------------------------------------------------------------------------
@@ -172,7 +167,7 @@ package COSE is
                              := [others => 0];
       Payload_Length     : Offset := 0;
       Signers            : Signer_Array;
-      Signer_Count       : Offset := 0;
+      Signer_Count       : Offset range 0 .. Max_Signers := 0;
    end record;
 
    --  COSE_recipient sub-structure for COSE_Mac and COSE_Encrypt
@@ -205,7 +200,7 @@ package COSE is
                              := [others => 0];
       Tag_Length         : Offset := 0;
       Recipients         : Recipient_Array;
-      Recipient_Count    : Offset := 0;
+      Recipient_Count    : Offset range 0 .. Max_Recipients := 0;
    end record;
 
    --  COSE_Encrypt message (RFC 9052 Section 5.1)
@@ -223,7 +218,7 @@ package COSE is
                              := [others => 0];
       Ciphertext_Length  : Offset := 0;
       Recipients         : Recipient_Array;
-      Recipient_Count    : Offset := 0;
+      Recipient_Count    : Offset range 0 .. Max_Recipients := 0;
    end record;
 
    ---------------------------------------------------------------------------

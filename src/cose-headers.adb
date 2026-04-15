@@ -158,9 +158,7 @@ package body COSE.Headers is
       use CBOR;
       use CBOR.Decoding;
    begin
-      Hdr := (Alg       => Alg_None,
-              Kid       => [others => 0],
-              Kid_Length => 0);
+      Hdr := (Alg => Alg_None);
 
       if Data'Length = 0 then
          Status := COSE_OK;
@@ -188,7 +186,7 @@ package body COSE.Headers is
 
          --  Parse each key-value pair
          declare
-            Pos   : SE.Stream_Element_Offset := R.Next;
+            Pos   : Offset := R.Next;
             Count : UInt64 := R.Item.Map_Count;
          begin
             while Count > 0 loop

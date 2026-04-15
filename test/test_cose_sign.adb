@@ -16,7 +16,6 @@
 
 with Ada.Command_Line;
 with Ada.Text_IO;
-with Ada.Streams;
 with COSE;
 with COSE.Sign;
 with COSE.Sign1;  --  for Derive_Public_Key
@@ -24,8 +23,9 @@ with COSE.Sign1;  --  for Derive_Public_Key
 procedure Test_COSE_Sign is
 
    use Ada.Text_IO;
-   use Ada.Streams;
    use COSE;
+   use type COSE.Offset;
+   use type COSE.Byte_Array;
 
    Pass_Count : Natural := 0;
    Fail_Count : Natural := 0;
@@ -81,8 +81,8 @@ begin
 
    --  Convert payload string to bytes
    for I in Payload_Text'Range loop
-      Payload (Stream_Element_Offset (I - Payload_Text'First)) :=
-        Stream_Element (Character'Pos (Payload_Text (I)));
+      Payload (COSE.Offset (I - Payload_Text'First)) :=
+        COSE.Byte (Character'Pos (Payload_Text (I)));
    end loop;
 
    --  Derive public keys from seeds

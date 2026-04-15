@@ -10,9 +10,12 @@ tags = ["cose", "rfc9052", "cbor", "security", "spark", "embedded", "iot", "weba
 
 long-description = """
 SPARK-proved COSE (CBOR Object Signing and Encryption, RFC 9052/9053)
-implementation for Ada 2022. Supports COSE_Mac0 with HMAC-SHA-256 and
-COSE_Sign1 with EdDSA. Uses cbor_ada for all CBOR operations. No heap
-allocation, suitable for embedded and safety-critical systems.
+implementation for Ada 2022. Supports all six COSE message types:
+COSE_Mac0, COSE_Mac, COSE_Sign1, COSE_Sign, COSE_Encrypt0, and
+COSE_Encrypt. Algorithms: HMAC-SHA-256, HMAC-SHA-512, EdDSA (Ed25519),
+and ChaCha20-Poly1305 AEAD. Uses cbor_ada for all CBOR operations and
+SPARKNaCl for cryptographic primitives. No heap allocation, suitable
+for embedded and safety-critical systems.
 """
 
 [[depends-on]]

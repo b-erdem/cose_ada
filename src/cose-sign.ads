@@ -38,7 +38,6 @@ package COSE.Sign is
      with Pre => SK_Seed'First >= 0
                  and then SK_Seed'Length = 32
                  and then External_AAD'First >= 0
-                 and then Msg.Signer_Count >= 0
                  and then Msg.Payload_Length >= 0
                  and then Msg.Payload_Length <= Max_Payload_Length
                  and then Msg.Protected_Len >= 0
@@ -54,7 +53,6 @@ package COSE.Sign is
      with Pre => PK_Bytes'First >= 0
                  and then PK_Bytes'Length = 32
                  and then External_AAD'First >= 0
-                 and then Msg.Signer_Count >= 0
                  and then Msg.Payload_Length >= 0
                  and then Msg.Payload_Length <= Max_Payload_Length
                  and then Msg.Protected_Len >= 0
@@ -71,8 +69,7 @@ package COSE.Sign is
                   and then Msg.Payload_Length >= 0
                   and then Msg.Payload_Length <= Max_Payload_Length
                   and then Msg.Protected_Len >= 0
-                  and then Msg.Protected_Len <= Max_Protected_Len
-                  and then Msg.Signer_Count >= 0,
+                  and then Msg.Protected_Len <= Max_Protected_Len,
           Post => (if Status = COSE_OK then
                      Length >= 0 and then Length <= Output'Length);
 
@@ -81,7 +78,14 @@ package COSE.Sign is
      (Data   : Byte_Array;
       Msg    : out COSE_Sign_Message;
       Status : out COSE_Status)
-     with Pre => Data'First >= 0
-                 and then Data'Last <= CBOR.Decoding.Max_Data_Length;
+     with Pre  => Data'First >= 0
+                  and then Data'Last <= CBOR.Decoding.Max_Data_Length,
+          Post => (if Status = COSE_OK then
+                     Msg.Protected_Len >= 0
+                     and then Msg.Protected_Len <= Max_Protected_Len
+                     and then Msg.Payload_Length >= 0
+                     and then Msg.Payload_Length <= Max_Payload_Length
+                     and then Msg.Signer_Count >= 0
+                     and then Msg.Signer_Count <= Max_Signers);
 
 end COSE.Sign;

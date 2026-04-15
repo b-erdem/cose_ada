@@ -2,140 +2,19 @@
 --  SPDX-License-Identifier: Apache-2.0
 
 with CBOR.Encoding;
+with COSE.Codec_Utils;
 with COSE.Headers;
-with SPARKNaCl;
-with SPARKNaCl.Hashing.SHA512;
+with COSE.HMAC_SHA512;
 
 package body COSE.Mac0 is
 
    pragma SPARK_Mode;
+   use COSE.Codec_Utils;
 
    use type Interfaces.Unsigned_8;
-   use type SE.Stream_Element;
-   use type SPARKNaCl.I32;
-   use type SPARKNaCl.Byte;
+   use type Byte;
 
-   ---------------------------------------------------------------------------
-   --  HMAC-SHA-512 (one-shot, using SPARKNaCl SHA-512)
-   ---------------------------------------------------------------------------
-
-   SHA512_Block_Len  : constant := 128;
-   SHA512_Digest_Len : constant Offset := 64;
-
-   --  Maximum input for the inner hash: block(128) + structure(8192)
-   Max_Inner_Len : constant := SHA512_Block_Len + Max_Structure_Length;
-
-   procedure HMAC_SHA512_Compute
-     (Key     : Byte_Array;
-      Message : Byte_Array;
-      Msg_Len : Offset;
-      Digest  : out Byte_Array)
-     with Pre  => Key'First >= 0
-                  and then Key'Length >= Min_Key_Length
-                  and then Message'First = 1
-                  and then Msg_Len >= 0
-                  and then Msg_Len <= Max_Structure_Length
-                  and then Message'Length >= Msg_Len
-                  and then Digest'First = 1
-                  and then Digest'Length = SHA512_Digest_Len
-   is
-      use SPARKNaCl;
-      use SPARKNaCl.Hashing.SHA512;
-
-      IL : constant I32 := I32 (Msg_Len);
-
-      --  Padded key (128 bytes)
-      K0 : Byte_Seq (0 .. 127) := [others => 0];
-
-      --  Inner input: ipad_key(128) || message
-      Inner_Input : Byte_Seq (0 .. 127 + IL) := [others => 0];
-      Inner_Digest : SPARKNaCl.Hashing.SHA512.Digest := [others => 0];
-
-      --  Outer input: opad_key(128) || inner_digest(64)
-      Outer_Input : Byte_Seq (0 .. 191) := [others => 0];
-      Outer_Digest : SPARKNaCl.Hashing.SHA512.Digest := [others => 0];
-   begin
-      Digest := [others => 0];
-
-      --  Step 1: Derive K0 (pad or hash the key)
-      if Key'Length > 128 then
-         --  Hash the key to 64 bytes, then pad to 128
-         declare
-            Key_N : Byte_Seq (0 .. I32 (Key'Length) - 1) := [others => 0];
-            Key_H : SPARKNaCl.Hashing.SHA512.Digest;
-         begin
-            for I in Key'Range loop
-               Key_N (I32 (I - Key'First)) := SPARKNaCl.Byte (Key (I));
-            end loop;
-            Hash (Key_H, Key_N);
-            K0 (0 .. 63) := Key_H;
-         end;
-      else
-         for I in Key'Range loop
-            K0 (I32 (I - Key'First)) := SPARKNaCl.Byte (Key (I));
-         end loop;
-      end if;
-
-      --  Step 2: Build inner input = (K0 XOR ipad) || message
-      for I in K0'Range loop
-         Inner_Input (I) := K0 (I) xor 16#36#;
-      end loop;
-      for I in I32 range 0 .. IL - 1 loop
-         Inner_Input (128 + I) := SPARKNaCl.Byte (Message (Offset (I) + 1));
-      end loop;
-
-      --  Step 3: Hash inner
-      Hash (Inner_Digest, Inner_Input);
-
-      --  Step 4: Build outer input = (K0 XOR opad) || inner_digest
-      for I in K0'Range loop
-         Outer_Input (I) := K0 (I) xor 16#5C#;
-      end loop;
-      Outer_Input (128 .. 191) := Inner_Digest;
-
-      --  Step 5: Hash outer
-      Hash (Outer_Digest, Outer_Input);
-
-      --  Step 6: Copy result to output
-      for I in I32 range 0 .. 63 loop
-         Digest (Offset (I) + 1) := SE.Stream_Element (Outer_Digest (I));
-      end loop;
-   end HMAC_SHA512_Compute;
-
-   --  Append CBOR-encoded data to a Write_Buffer.
-   --  CBOR encoding functions return arrays whose 'First the prover
-   --  cannot see is >= 0. This wrapper asserts the known property.
-   procedure CBOR_Append
-     (Buf    : in out Write_Buffer;
-      Chunk  : Byte_Array;
-      Status : out COSE_Status)
-     with Pre  => Buf.Capacity >= 0
-                  and then Buf.Length >= 0
-                  and then Buf.Length <= Buf.Capacity,
-          Post => Buf.Capacity = Buf.Capacity'Old
-                  and then Buf.Length >= 0
-                  and then Buf.Length <= Buf.Capacity
-   is
-   begin
-      pragma Assume (Chunk'First >= 0 and then Chunk'Last < Offset'Last);
-      Append (Buf, Chunk, Status);
-   end CBOR_Append;
-
-   --  Runtime-safe check for a String_Ref within a data buffer.
-   --  Mirrors the logic of the Ghost function CBOR.Decoding.Valid_String_Ref
-   --  but is callable at runtime.
-   function Ref_Is_Valid
-     (Data : Byte_Array;
-      Ref  : CBOR.String_Ref)
-      return Boolean
-   is
-     (Data'First >= 0
-      and then Data'Last <= CBOR.Decoding.Max_Data_Length
-      and then (if Ref.Length > 0 then
-                   Ref.First >= Data'First
-                   and then Ref.First <= Data'Last
-                   and then Ref.Length <= Data'Last
-                   and then Data'Last - Ref.First >= Ref.Length - 1));
+   SHA512_Digest_Len : Offset renames COSE.HMAC_SHA512.Digest_Len;
 
    --  Build the Mac_structure CBOR array:
    --    ["MAC0", protected_bstr, external_aad_bstr, payload_bstr]
@@ -266,14 +145,10 @@ package body COSE.Mac0 is
    begin
       --  Reject unsupported algorithms
       if Alg /= Alg_HS256 and then Alg /= Alg_HS512 then
-         Msg := (Protected_Header   => (Alg       => Alg_None,
-                                        Kid       => [others => 0],
-                                        Kid_Length => 0),
+         Msg := (Protected_Header   => (Alg => Alg_None),
                  Protected_Encoded  => [others => 0],
                  Protected_Len      => 0,
-                 Unprotected_Header => (Alg       => Alg_None,
-                                        Kid       => [others => 0],
-                                        Kid_Length => 0),
+                 Unprotected_Header => (Alg => Alg_None),
                  Payload            => [others => 0],
                  Payload_Length     => 0,
                  Tag                => [others => 0],
@@ -283,14 +158,10 @@ package body COSE.Mac0 is
       end if;
 
       --  Initialize output
-      Msg := (Protected_Header   => (Alg       => Use_Alg,
-                                     Kid       => [others => 0],
-                                     Kid_Length => 0),
+      Msg := (Protected_Header   => (Alg => Use_Alg),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg       => Alg_None,
-                                     Kid       => [others => 0],
-                                     Kid_Length => 0),
+              Unprotected_Header => (Alg => Alg_None),
               Payload            => [others => 0],
               Payload_Length     => 0,
               Tag                => [others => 0],
@@ -334,7 +205,7 @@ package body COSE.Mac0 is
       --  Step 3: Compute HMAC over the Mac_structure CBOR
       if Use_Alg = Alg_HS512 then
          --  HMAC-SHA-512 → 64-byte tag
-         HMAC_SHA512_Compute
+         COSE.HMAC_SHA512.Compute
            (Key     => Key,
             Message => Structure_Buf,
             Msg_Len => Structure_Len,
@@ -373,13 +244,20 @@ package body COSE.Mac0 is
       External_AAD : Byte_Array;
       Status       : out COSE_Status)
    is
-      --  Determine which algorithm to use
+      --  RFC 9052: algorithm is normally carried in the protected header.
+      --  We consult the unprotected header ONLY when the protected header
+      --  is absent (zero-length), which matches some RFC test vectors.
+      --  Allowing an unprotected alg to override a present protected alg
+      --  would permit downgrade: an attacker could flip the unprotected
+      --  alg without invalidating the MAC (which covers only the protected
+      --  bytes + payload).
       Msg_Alg : constant Algorithm_Id :=
         (if Msg.Protected_Header.Alg = Alg_HS256
            or Msg.Protected_Header.Alg = Alg_HS512
          then Msg.Protected_Header.Alg
-         elsif Msg.Unprotected_Header.Alg = Alg_HS256
-           or Msg.Unprotected_Header.Alg = Alg_HS512
+         elsif Msg.Protected_Len = 0
+           and then (Msg.Unprotected_Header.Alg = Alg_HS256
+                     or Msg.Unprotected_Header.Alg = Alg_HS512)
          then Msg.Unprotected_Header.Alg
          else Alg_None);
 
@@ -417,18 +295,32 @@ package body COSE.Mac0 is
          end if;
          declare
             Expected : Byte_Array (1 .. SHA512_Digest_Len) := [others => 0];
-            Diff     : SE.Stream_Element := 0;
+
+            function CT_Equal
+              (A, B : Byte_Array) return Boolean
+              with Pre => A'First = 1
+                          and then B'First = 1
+                          and then A'Length = SHA512_Digest_Len
+                          and then B'Length = SHA512_Digest_Len;
+            pragma No_Inline (CT_Equal);
+
+            function CT_Equal
+              (A, B : Byte_Array) return Boolean
+            is
+               Diff : Byte := 0;
+            begin
+               for I in Offset range 1 .. SHA512_Digest_Len loop
+                  Diff := Diff or (A (I) xor B (I));
+               end loop;
+               return Diff = 0;
+            end CT_Equal;
          begin
-            HMAC_SHA512_Compute
+            COSE.HMAC_SHA512.Compute
               (Key     => Key,
                Message => Structure_Buf,
                Msg_Len => Structure_Len,
                Digest  => Expected);
-            --  Constant-time comparison
-            for I in Offset range 1 .. SHA512_Digest_Len loop
-               Diff := Diff or (Msg.Tag (I) xor Expected (I));
-            end loop;
-            if Diff = 0 then
+            if CT_Equal (Msg.Tag (1 .. SHA512_Digest_Len), Expected) then
                Status := COSE_OK;
             else
                Status := COSE_Err_Verification_Failed;
@@ -572,14 +464,10 @@ package body COSE.Mac0 is
       use CBOR;
       use CBOR.Decoding;
    begin
-      Msg := (Protected_Header   => (Alg       => Alg_None,
-                                     Kid       => [others => 0],
-                                     Kid_Length => 0),
+      Msg := (Protected_Header   => (Alg => Alg_None),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg       => Alg_None,
-                                     Kid       => [others => 0],
-                                     Kid_Length => 0),
+              Unprotected_Header => (Alg => Alg_None),
               Payload            => [others => 0],
               Payload_Length     => 0,
               Tag                => [others => 0],
@@ -680,9 +568,7 @@ package body COSE.Mac0 is
                   --  Normalize: if the protected map decoded as empty
                   --  (e.g., A0 = empty CBOR map), use zero-length for
                   --  the MAC_structure computation.
-                  if Msg.Protected_Header.Alg = Alg_None
-                    and then Msg.Protected_Header.Kid_Length = 0
-                  then
+                  if Msg.Protected_Header.Alg = Alg_None then
                      Msg.Protected_Len := 0;
                   end if;
                end;
@@ -696,79 +582,11 @@ package body COSE.Mac0 is
          end if;
          Idx := Idx + 1;
 
-         --  Element 2: unprotected header (map) -- extract alg/kid
-         if Idx > R.Count then
-            Status := COSE_Err_Invalid_Message;
+         --  Element 2: unprotected header (map)
+         Parse_Unprotected_Alg (R, Idx, Msg.Unprotected_Header, Status);
+         if Status /= COSE_OK then
             return;
          end if;
-
-         if R.Items (Idx).Kind /= MT_Map then
-            Status := COSE_Err_Invalid_Message;
-            return;
-         end if;
-
-         --  Parse the map to extract algorithm and kid, then skip
-         declare
-            Map_Items : constant UInt64 := R.Items (Idx).Map_Count;
-            Pairs     : UInt64 := Map_Items;
-         begin
-            if Idx = CBOR.Item_Count'Last then
-               Status := COSE_Err_Invalid_Message;
-               return;
-            end if;
-            Idx := Idx + 1;
-            while Pairs > 0 loop
-               pragma Loop_Invariant (Pairs >= 1);
-               pragma Loop_Invariant (Idx >= 1);
-               --  Key
-               if Idx > R.Count then
-                  Status := COSE_Err_Invalid_Message;
-                  return;
-               end if;
-               declare
-                  Key_Idx : constant Item_Count := Idx;
-               begin
-                  if Idx = CBOR.Item_Count'Last then
-                     Status := COSE_Err_Invalid_Message;
-                     return;
-                  end if;
-                  Idx := Idx + 1;
-                  --  Value
-                  if Idx > R.Count then
-                     Status := COSE_Err_Invalid_Message;
-                     return;
-                  end if;
-                  --  Check if key is integer label 1 (algorithm)
-                  if R.Items (Key_Idx).Kind = MT_Unsigned_Integer
-                    and then R.Items (Key_Idx).UInt_Value = 1
-                    and then R.Items (Idx).Kind = MT_Unsigned_Integer
-                  then
-                     --  Positive algorithm identifier
-                     case R.Items (Idx).UInt_Value is
-                        when 5  => Msg.Unprotected_Header.Alg := Alg_HS256;
-                        when others => null;
-                     end case;
-                  elsif R.Items (Key_Idx).Kind = MT_Unsigned_Integer
-                    and then R.Items (Key_Idx).UInt_Value = 1
-                    and then R.Items (Idx).Kind = MT_Negative_Integer
-                  then
-                     --  Negative algorithm identifier
-                     case R.Items (Idx).NInt_Arg is
-                        when 6  => Msg.Unprotected_Header.Alg := Alg_EdDSA;
-                        when 24 => Msg.Unprotected_Header.Alg :=
-                                     Alg_ChaCha20_Poly;
-                        when others => null;
-                     end case;
-                  end if;
-               end;
-               if Idx = CBOR.Item_Count'Last then
-                  Status := COSE_Err_Invalid_Message;
-                  return;
-               end if;
-               Idx := Idx + 1;
-               Pairs := Pairs - 1;
-            end loop;
-         end;
 
          --  Element 3: payload (byte string or null)
          if Idx > R.Count then

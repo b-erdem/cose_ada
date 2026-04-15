@@ -2,6 +2,7 @@
 --  SPDX-License-Identifier: Apache-2.0
 
 with CBOR.Encoding;
+with COSE.Codec_Utils;
 with COSE.Headers;
 with SPARKNaCl;
 with SPARKNaCl.Sign;
@@ -9,47 +10,15 @@ with SPARKNaCl.Sign;
 package body COSE.Sign1 is
 
    pragma SPARK_Mode;
+   use COSE.Codec_Utils;
 
    use type Interfaces.Unsigned_8;
    use type CBOR.Decode_Status;
    use type CBOR.Major_Type;
    use type SPARKNaCl.I32;
 
-   --  Append CBOR-encoded data to a Write_Buffer.
-   --  CBOR encoding functions return arrays whose 'First the prover
-   --  cannot see is >= 0. This wrapper asserts the known property.
-   procedure CBOR_Append
-     (Buf    : in out Write_Buffer;
-      Chunk  : Byte_Array;
-      Status : out COSE_Status)
-     with Pre  => Buf.Capacity >= 0
-                  and then Buf.Length >= 0
-                  and then Buf.Length <= Buf.Capacity,
-          Post => Buf.Capacity = Buf.Capacity'Old
-                  and then Buf.Length >= 0
-                  and then Buf.Length <= Buf.Capacity
-   is
-   begin
-      pragma Assume (Chunk'First >= 0 and then Chunk'Last < Offset'Last);
-      Append (Buf, Chunk, Status);
-   end CBOR_Append;
-
-   --  Runtime-safe check for a String_Ref within a data buffer.
-   function Ref_Is_Valid
-     (Data : Byte_Array;
-      Ref  : CBOR.String_Ref)
-      return Boolean
-   is
-     (Data'First >= 0
-      and then Data'Last <= CBOR.Decoding.Max_Data_Length
-      and then (if Ref.Length > 0 then
-                   Ref.First >= Data'First
-                   and then Ref.First <= Data'Last
-                   and then Ref.Length <= Data'Last
-                   and then Data'Last - Ref.First >= Ref.Length - 1));
-
    ---------------------------------------------------------------------------
-   --  Byte conversion helpers: Stream_Element_Array <-> Byte_Seq
+   --  Byte conversion helpers: Storage_Array <-> Byte_Seq
    ---------------------------------------------------------------------------
 
    procedure SE_To_Byte_Seq
@@ -90,7 +59,7 @@ package body COSE.Sign1 is
       begin
          for I in Src'Range loop
             pragma Loop_Invariant (J >= Dst'First and then J <= Dst'Last);
-            Dst (J) := Ada.Streams.Stream_Element (Src (I));
+            Dst (J) := Byte (Src (I));
             if J < Dst'Last then
                J := J + 1;
             end if;
@@ -247,14 +216,10 @@ package body COSE.Sign1 is
       SK     : SPARKNaCl.Sign.Signing_SK;
    begin
       --  Initialize output
-      Msg := (Protected_Header   => (Alg       => Alg_EdDSA,
-                                     Kid       => [others => 0],
-                                     Kid_Length => 0),
+      Msg := (Protected_Header   => (Alg => Alg_EdDSA),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg       => Alg_None,
-                                     Kid       => [others => 0],
-                                     Kid_Length => 0),
+              Unprotected_Header => (Alg => Alg_None),
               Payload            => [others => 0],
               Payload_Length     => 0,
               Signature          => [others => 0],
@@ -545,14 +510,10 @@ package body COSE.Sign1 is
       use CBOR;
       use CBOR.Decoding;
    begin
-      Msg := (Protected_Header   => (Alg       => Alg_None,
-                                     Kid       => [others => 0],
-                                     Kid_Length => 0),
+      Msg := (Protected_Header   => (Alg => Alg_None),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg       => Alg_None,
-                                     Kid       => [others => 0],
-                                     Kid_Length => 0),
+              Unprotected_Header => (Alg => Alg_None),
               Payload            => [others => 0],
               Payload_Length     => 0,
               Signature          => [others => 0],
@@ -656,39 +617,11 @@ package body COSE.Sign1 is
          end if;
          Idx := Idx + 1;
 
-         --  Element 2: unprotected header (map) -- skip
-         if Idx > R.Count then
-            Status := COSE_Err_Invalid_Message;
+         --  Element 2: unprotected header (map)
+         Parse_Unprotected_Alg (R, Idx, Msg.Unprotected_Header, Status);
+         if Status /= COSE_OK then
             return;
          end if;
-
-         if R.Items (Idx).Kind /= MT_Map then
-            Status := COSE_Err_Invalid_Message;
-            return;
-         end if;
-
-         declare
-            Map_Items : constant UInt64 := R.Items (Idx).Map_Count;
-            Skip      : UInt64 := Map_Items * 2;
-         begin
-            if Idx = CBOR.Item_Count'Last then
-               Status := COSE_Err_Invalid_Message;
-               return;
-            end if;
-            Idx := Idx + 1;
-            while Skip > 0 loop
-               if Idx > R.Count then
-                  Status := COSE_Err_Invalid_Message;
-                  return;
-               end if;
-               if Idx = CBOR.Item_Count'Last then
-                  Status := COSE_Err_Invalid_Message;
-                  return;
-               end if;
-               Idx := Idx + 1;
-               Skip := Skip - 1;
-            end loop;
-         end;
 
          --  Element 3: payload (byte string or null)
          if Idx > R.Count then

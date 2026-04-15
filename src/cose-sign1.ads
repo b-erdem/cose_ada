@@ -79,8 +79,15 @@ package COSE.Sign1 is
      (Data   : Byte_Array;
       Msg    : out COSE_Sign1_Message;
       Status : out COSE_Status)
-     with Pre => Data'First >= 0
-                 and then Data'Last <= CBOR.Decoding.Max_Data_Length;
+     with Pre  => Data'First >= 0
+                  and then Data'Last <= CBOR.Decoding.Max_Data_Length,
+          Post => (if Status = COSE_OK then
+                     Msg.Protected_Len >= 0
+                     and then Msg.Protected_Len <= Max_Protected_Len
+                     and then Msg.Payload_Length >= 0
+                     and then Msg.Payload_Length <= Max_Payload_Length
+                     and then Msg.Signature_Length >= 0
+                     and then Msg.Signature_Length <= Max_Signature_Length);
 
    --  Derive Ed25519 public key from a 32-byte seed.
    --  Convenience function for tests and key management.

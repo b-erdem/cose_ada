@@ -6,7 +6,6 @@
 
 with Ada.Command_Line;
 with Ada.Text_IO;
-with Ada.Streams;
 with COSE;
 with COSE.Mac0;
 with COSE.Sign1;
@@ -16,8 +15,9 @@ with COSE.Encrypt0;
 procedure Test_Interop is
 
    use Ada.Text_IO;
-   use Ada.Streams;
    use COSE;
+   use type COSE.Offset;
+   use type COSE.Byte_Array;
 
    Pass_Count : Natural := 0;
    Fail_Count : Natural := 0;
@@ -71,8 +71,8 @@ begin
    Put_Line ("=== Interop Validation Tests ===");
 
    for I in Payload_Text'Range loop
-      Payload (Stream_Element_Offset (I - Payload_Text'First)) :=
-        Stream_Element (Character'Pos (Payload_Text (I)));
+      Payload (COSE.Offset (I - Payload_Text'First)) :=
+        COSE.Byte (Character'Pos (Payload_Text (I)));
    end loop;
 
    Sign1.Derive_Public_Key (SK_Seed, PK);

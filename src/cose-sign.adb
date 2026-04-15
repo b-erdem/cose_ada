@@ -2,6 +2,7 @@
 --  SPDX-License-Identifier: Apache-2.0
 
 with CBOR.Encoding;
+with COSE.Codec_Utils;
 with COSE.Headers;
 with SPARKNaCl;
 with SPARKNaCl.Sign;
@@ -9,44 +10,13 @@ with SPARKNaCl.Sign;
 package body COSE.Sign is
 
    pragma SPARK_Mode;
+   use COSE.Codec_Utils;
 
-   use type Interfaces.Unsigned_8;
    use type Interfaces.Unsigned_64;
    use type SPARKNaCl.I32;
-   use type SPARKNaCl.N32;
-   use type SPARKNaCl.Byte;
 
-   procedure CBOR_Append
-     (Buf    : in Out Write_Buffer;
-      Chunk  : Byte_Array;
-      Status : out COSE_Status)
-     with Pre  => Buf.Capacity >= 0
-                  and then Buf.Length >= 0
-                  and then Buf.Length <= Buf.Capacity,
-          Post => Buf.Capacity = Buf.Capacity'Old
-                  and then Buf.Length >= 0
-                  and then Buf.Length <= Buf.Capacity
-   is
-   begin
-      pragma Assume (Chunk'First >= 0 and then Chunk'Last < Offset'Last);
-      Append (Buf, Chunk, Status);
-   end CBOR_Append;
-
-   function Ref_Is_Valid
-     (Data : Byte_Array;
-      Ref  : CBOR.String_Ref)
-      return Boolean
-   is
-     (Data'First >= 0
-      and then Data'Last <= CBOR.Decoding.Max_Data_Length
-      and then (if Ref.Length > 0 then
-                   Ref.First >= Data'First
-                   and then Ref.First <= Data'Last
-                   and then Ref.Length <= Data'Last
-                   and then Data'Last - Ref.First >= Ref.Length - 1));
-
+   --  Ed25519 key/signature sizes (same as COSE.Sign1)
    Ed25519_SK_Seed_Len : constant := 32;
-   Ed25519_PK_Len      : constant := 32;
    Ed25519_Sig_Len     : constant := 64;
 
    --  Convert Byte_Array to SPARKNaCl.Byte_Seq
@@ -89,7 +59,7 @@ package body COSE.Sign is
       begin
          for I in Src'Range loop
             pragma Loop_Invariant (J >= Dst'First and then J <= Dst'Last);
-            Dst (J) := SE.Stream_Element (Src (I));
+            Dst (J) := Byte (Src (I));
             if J < Dst'Last then
                J := J + 1;
             end if;
@@ -220,8 +190,6 @@ package body COSE.Sign is
       M_Buf  : SPARKNaCl.Byte_Seq (0 .. M_Len - 1) := [others => 0];
       SM_Buf : SPARKNaCl.Byte_Seq (0 .. SM_Len - 1) := [others => 0];
    begin
-      Sig_Out := [others => 0];
-
       --  Convert to_be_signed to SPARKNaCl Byte_Seq
       SE_To_Byte_Seq (Structure (1 .. Struct_Len), M_Buf);
 
@@ -261,14 +229,10 @@ package body COSE.Sign is
       S         : COSE_Status;
    begin
       --  Initialize message with empty body protected header
-      Msg := (Protected_Header   => (Alg       => Alg_None,
-                                      Kid       => [others => 0],
-                                      Kid_Length => 0),
+      Msg := (Protected_Header   => (Alg => Alg_None),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg       => Alg_None,
-                                      Kid       => [others => 0],
-                                      Kid_Length => 0),
+              Unprotected_Header => (Alg => Alg_None),
               Payload            => [others => 0],
               Payload_Length     => 0,
               Signers            => [others => Default_Signer],
@@ -642,14 +606,10 @@ package body COSE.Sign is
       use CBOR.Decoding;
       Default_Signer : COSE_Signer;
    begin
-      Msg := (Protected_Header   => (Alg       => Alg_None,
-                                      Kid       => [others => 0],
-                                      Kid_Length => 0),
+      Msg := (Protected_Header   => (Alg => Alg_None),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg       => Alg_None,
-                                      Kid       => [others => 0],
-                                      Kid_Length => 0),
+              Unprotected_Header => (Alg => Alg_None),
               Payload            => [others => 0],
               Payload_Length     => 0,
               Signers            => [others => Default_Signer],
@@ -735,28 +695,11 @@ package body COSE.Sign is
          end if;
          Idx := Idx + 1;
 
-         --  Element 2: unprotected header (skip map)
-         if Idx > R.Count then
-            Status := COSE_Err_Invalid_Message; return;
+         --  Element 2: unprotected header (map)
+         Parse_Unprotected_Alg (R, Idx, Msg.Unprotected_Header, Status);
+         if Status /= COSE_OK then
+            return;
          end if;
-         if R.Items (Idx).Kind /= MT_Map then
-            Status := COSE_Err_Invalid_Message; return;
-         end if;
-         declare
-            Skip : CBOR.UInt64 := R.Items (Idx).Map_Count * 2;
-         begin
-            if Idx = Item_Count'Last then
-               Status := COSE_Err_Invalid_Message; return;
-            end if;
-            Idx := Idx + 1;
-            while Skip > 0 loop
-               if Idx > R.Count or else Idx = Item_Count'Last then
-                  Status := COSE_Err_Invalid_Message; return;
-               end if;
-               Idx := Idx + 1;
-               Skip := Skip - 1;
-            end loop;
-         end;
 
          --  Element 3: payload
          if Idx > R.Count then

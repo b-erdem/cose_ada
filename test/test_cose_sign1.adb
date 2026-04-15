@@ -16,15 +16,15 @@
 
 with Ada.Command_Line;
 with Ada.Text_IO;
-with Ada.Streams;
 with COSE;
 with COSE.Sign1;
 
 procedure Test_COSE_Sign1 is
 
    use Ada.Text_IO;
-   use Ada.Streams;
    use COSE;
+   use type COSE.Offset;
+   use type COSE.Byte;
 
    Pass_Count : Natural := 0;
    Fail_Count : Natural := 0;
@@ -72,8 +72,8 @@ begin
 
    --  Convert payload string to bytes
    for I in Payload_Text'Range loop
-      Payload (Stream_Element_Offset (I - Payload_Text'First)) :=
-        Stream_Element (Character'Pos (Payload_Text (I)));
+      Payload (COSE.Offset (I - Payload_Text'First)) :=
+        COSE.Byte (Character'Pos (Payload_Text (I)));
    end loop;
 
    --  Derive public keys from seeds
@@ -354,18 +354,10 @@ begin
          16#0e#, 16#e1#, 16#72#, 16#f3#, 16#da#, 16#a6#, 16#23#, 16#25#,
          16#af#, 16#02#, 16#1a#, 16#68#, 16#f7#, 16#07#, 16#51#, 16#1a#];
 
-      --  Expected signature:
+      --  Expected signature (RFC test vector):
       --  7142FD2FF96D56DB85BEE905A76BA1D0B7321A95C8C4D3607C5781932B7AFB87
       --  11497DFA751BF40B58B3BCC32300B1487F3DB34085EEF013BF08F4A44D6FEF0D
-      Expected_Sig : constant Byte_Array (1 .. 64) :=
-        [16#71#, 16#42#, 16#FD#, 16#2F#, 16#F9#, 16#6D#, 16#56#, 16#DB#,
-         16#85#, 16#BE#, 16#E9#, 16#05#, 16#A7#, 16#6B#, 16#A1#, 16#D0#,
-         16#B7#, 16#32#, 16#1A#, 16#95#, 16#C8#, 16#C4#, 16#D3#, 16#60#,
-         16#7C#, 16#57#, 16#81#, 16#93#, 16#2B#, 16#7A#, 16#FB#, 16#87#,
-         16#11#, 16#49#, 16#7D#, 16#FA#, 16#75#, 16#1B#, 16#F4#, 16#0B#,
-         16#58#, 16#B3#, 16#BC#, 16#C3#, 16#23#, 16#00#, 16#B1#, 16#48#,
-         16#7F#, 16#3D#, 16#B3#, 16#40#, 16#85#, 16#EE#, 16#F0#, 16#13#,
-         16#BF#, 16#08#, 16#F4#, 16#A4#, 16#4D#, 16#6F#, 16#EF#, 16#0D#];
+      --  Not checked directly; verification against RFC_PK covers it.
 
       RFC_Msg   : COSE_Sign1_Message;
       Empty_AAD : constant Byte_Array (1 .. 0) := [others => 0];

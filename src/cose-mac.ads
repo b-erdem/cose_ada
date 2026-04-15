@@ -87,7 +87,16 @@ package COSE.Mac is
      (Data   : Byte_Array;
       Msg    : out COSE_Mac_Message;
       Status : out COSE_Status)
-     with Pre => Data'First >= 0
-                 and then Data'Last <= CBOR.Decoding.Max_Data_Length;
+     with Pre  => Data'First >= 0
+                  and then Data'Last <= CBOR.Decoding.Max_Data_Length,
+          Post => (if Status = COSE_OK then
+                     Msg.Protected_Len >= 0
+                     and then Msg.Protected_Len <= Max_Protected_Len
+                     and then Msg.Payload_Length >= 0
+                     and then Msg.Payload_Length <= Max_Payload_Length
+                     and then Msg.Tag_Length >= 0
+                     and then Msg.Tag_Length <= Max_Tag_Length
+                     and then Msg.Recipient_Count >= 0
+                     and then Msg.Recipient_Count <= Max_Recipients);
 
 end COSE.Mac;

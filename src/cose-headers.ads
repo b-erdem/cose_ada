@@ -26,7 +26,6 @@ package COSE.Headers is
    Label_Alg : constant := 1;
    Label_Crit : constant := 2;
    Label_Content_Type : constant := 3;
-   Label_Kid : constant := 4;
    Label_IV : constant := 5;
    Label_Partial_IV : constant := 6;
 

@@ -15,15 +15,15 @@
 
 with Ada.Command_Line;
 with Ada.Text_IO;
-with Ada.Streams;
 with COSE;
 with COSE.Mac0;
 
 procedure Test_COSE_Mac0 is
 
    use Ada.Text_IO;
-   use Ada.Streams;
    use COSE;
+   use type COSE.Offset;
+   use type COSE.Byte;
 
    Pass_Count : Natural := 0;
    Fail_Count : Natural := 0;
@@ -63,8 +63,8 @@ begin
 
    --  Convert payload string to bytes
    for I in Payload_Text'Range loop
-      Payload (Stream_Element_Offset (I - Payload_Text'First)) :=
-        Stream_Element (Character'Pos (Payload_Text (I)));
+      Payload (COSE.Offset (I - Payload_Text'First)) :=
+        COSE.Byte (Character'Pos (Payload_Text (I)));
    end loop;
 
    --  Test 1: Create + Verify roundtrip

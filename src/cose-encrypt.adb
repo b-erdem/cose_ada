@@ -2,6 +2,7 @@
 --  SPDX-License-Identifier: Apache-2.0
 
 with CBOR.Encoding;
+with COSE.Codec_Utils;
 with COSE.Headers;
 with SPARKNaCl;
 with SPARKNaCl.Core;
@@ -10,39 +11,11 @@ with SPARKNaCl.Secretbox;
 package body COSE.Encrypt is
 
    pragma SPARK_Mode;
+   use COSE.Codec_Utils;
 
    use type Interfaces.Unsigned_8;
    use type SPARKNaCl.I32;
    use type SPARKNaCl.I64;
-
-   procedure CBOR_Append
-     (Buf    : in Out Write_Buffer;
-      Chunk  : Byte_Array;
-      Status : out COSE_Status)
-     with Pre  => Buf.Capacity >= 0
-                  and then Buf.Length >= 0
-                  and then Buf.Length <= Buf.Capacity,
-          Post => Buf.Capacity = Buf.Capacity'Old
-                  and then Buf.Length >= 0
-                  and then Buf.Length <= Buf.Capacity
-   is
-   begin
-      pragma Assume (Chunk'First >= 0 and then Chunk'Last < Offset'Last);
-      Append (Buf, Chunk, Status);
-   end CBOR_Append;
-
-   function Ref_Is_Valid
-     (Data : Byte_Array;
-      Ref  : CBOR.String_Ref)
-      return Boolean
-   is
-     (Data'First >= 0
-      and then Data'Last <= CBOR.Decoding.Max_Data_Length
-      and then (if Ref.Length > 0 then
-                   Ref.First >= Data'First
-                   and then Ref.First <= Data'Last
-                   and then Ref.Length <= Data'Last
-                   and then Data'Last - Ref.First >= Ref.Length - 1));
 
    procedure SE_To_Byte_Seq
      (Src : Byte_Array;
@@ -76,7 +49,7 @@ package body COSE.Encrypt is
       begin
          for I in Src'Range loop
             pragma Loop_Invariant (J >= Dst'First and then J <= Dst'Last);
-            Dst (J) := Ada.Streams.Stream_Element (Src (I));
+            Dst (J) := Byte (Src (I));
             if J < Dst'Last then J := J + 1; end if;
          end loop;
       end;
@@ -158,14 +131,10 @@ package body COSE.Encrypt is
       AAD_Buf  : Byte_Array (1 .. Max_Structure_Length) := [others => 0];
       AAD_Len  : Offset;
    begin
-      Msg := (Protected_Header   => (Alg       => Alg_ChaCha20_Poly,
-                                     Kid       => [others => 0],
-                                     Kid_Length => 0),
+      Msg := (Protected_Header   => (Alg => Alg_ChaCha20_Poly),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg       => Alg_None,
-                                     Kid       => [others => 0],
-                                     Kid_Length => 0),
+              Unprotected_Header => (Alg => Alg_None),
               IV                 => [others => 0],
               IV_Length          => 0,
               Ciphertext         => [others => 0],
@@ -527,14 +496,10 @@ package body COSE.Encrypt is
       use CBOR.Decoding;
       Default_Recip : COSE_Recipient;
    begin
-      Msg := (Protected_Header   => (Alg       => Alg_None,
-                                     Kid       => [others => 0],
-                                     Kid_Length => 0),
+      Msg := (Protected_Header   => (Alg => Alg_None),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg       => Alg_None,
-                                     Kid       => [others => 0],
-                                     Kid_Length => 0),
+              Unprotected_Header => (Alg => Alg_None),
               IV                 => [others => 0],
               IV_Length          => 0,
               Ciphertext         => [others => 0],

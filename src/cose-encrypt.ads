@@ -84,7 +84,16 @@ package COSE.Encrypt is
      (Data   : Byte_Array;
       Msg    : out COSE_Encrypt_Message;
       Status : out COSE_Status)
-     with Pre => Data'First >= 0
-                 and then Data'Last <= CBOR.Decoding.Max_Data_Length;
+     with Pre  => Data'First >= 0
+                  and then Data'Last <= CBOR.Decoding.Max_Data_Length,
+          Post => (if Status = COSE_OK then
+                     Msg.Protected_Len >= 0
+                     and then Msg.Protected_Len <= Max_Protected_Len
+                     and then Msg.IV_Length >= 0
+                     and then Msg.IV_Length <= Max_IV_Length
+                     and then Msg.Ciphertext_Length >= 0
+                     and then Msg.Ciphertext_Length <= Max_Ciphertext_Length
+                     and then Msg.Recipient_Count >= 0
+                     and then Msg.Recipient_Count <= Max_Recipients);
 
 end COSE.Encrypt;
