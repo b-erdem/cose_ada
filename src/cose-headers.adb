@@ -24,19 +24,15 @@ package body COSE.Headers is
    is
       use CBOR.Encoding;
 
+      --  Map_Hdr'Length and Key_Enc'Length are bounded to 1 .. 9
+      --  by the postconditions on CBOR.Encoding.Encode_Map /
+      --  Encode_Unsigned (see cbor-encoding.ads). No pragma Assume
+      --  is needed; the prover picks up the bounds from the specs.
       Map_Hdr  : constant Byte_Array := Encode_Map (1);
       Key_Enc  : constant Byte_Array :=
         Encode_Unsigned (CBOR.UInt64 (Label_Alg));
       Val_Enc  : Byte_Array (1 .. 9) := [others => 0];
       Val_Len  : Offset;
-
-      --  CBOR encoding of small integers (0..23) always produces
-      --  exactly 1 byte. Values 24..255 produce 2 bytes.
-      --  Encode_Map(1) and Encode_Unsigned(1) produce 1 byte each.
-      --  The prover cannot see inside the CBOR encoding functions,
-      --  so we assert these known bounds.
-      pragma Assume (Map_Hdr'Length <= 9);
-      pragma Assume (Key_Enc'Length <= 9);
    begin
       Output := [others => 0];
 
@@ -45,7 +41,6 @@ package body COSE.Headers is
             declare
                V : constant Byte_Array := Encode_Unsigned (5);
             begin
-               pragma Assume (V'Length <= 9);
                Val_Enc (1 .. V'Length) := V;
                Val_Len := V'Length;
             end;
@@ -53,7 +48,6 @@ package body COSE.Headers is
             declare
                V : constant Byte_Array := Encode_Unsigned (4);
             begin
-               pragma Assume (V'Length <= 9);
                Val_Enc (1 .. V'Length) := V;
                Val_Len := V'Length;
             end;
@@ -62,7 +56,6 @@ package body COSE.Headers is
             declare
                V : constant Byte_Array := Encode_Negative (7);
             begin
-               pragma Assume (V'Length <= 9);
                Val_Enc (1 .. V'Length) := V;
                Val_Len := V'Length;
             end;
@@ -71,7 +64,6 @@ package body COSE.Headers is
             declare
                V : constant Byte_Array := Encode_Negative (6);
             begin
-               pragma Assume (V'Length <= 9);
                Val_Enc (1 .. V'Length) := V;
                Val_Len := V'Length;
             end;
@@ -80,7 +72,6 @@ package body COSE.Headers is
             declare
                V : constant Byte_Array := Encode_Unsigned (24);
             begin
-               pragma Assume (V'Length <= 9);
                Val_Enc (1 .. V'Length) := V;
                Val_Len := V'Length;
             end;

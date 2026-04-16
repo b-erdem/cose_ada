@@ -1,0 +1,88 @@
+# CI for the COSE (RFC 9052 / 9053) crate.
+# Runs build, tests, and gnatprove --mode=flow on every push / PR.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test-prove:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: cose_ada
+
+      # cose_ada depends on cbor_ada and hmac_ada via sibling Alire
+      # path pins; check them out next to us so `alr build` resolves
+      # cleanly before those crates are in the community index.
+      - name: Check out cbor_ada (sibling dep)
+        uses: actions/checkout@v4
+        with:
+          repository: b-erdem/cbor_ada
+          ref: main
+          path: cbor_ada
+
+      - name: Check out hmac_ada (sibling dep)
+        uses: actions/checkout@v4
+        with:
+          repository: b-erdem/hmac_ada
+          ref: main
+          path: hmac_ada
+
+      - name: Install Alire
+        uses: alire-project/setup-alire@v3
+
+      - name: Build library
+        working-directory: cose_ada
+        run: alr build
+
+      - name: Build tests
+        working-directory: cose_ada
+        run: alr exec -- gprbuild -P test_cose.gpr -p
+
+      - name: Run tests
+        working-directory: cose_ada
+        shell: bash
+        run: |
+          for t in test_cose_sign1 test_cose_mac0 test_cose_mac \
+                   test_cose_sign test_cose_encrypt0 test_cose_encrypt; do
+            if [ -x "./bin/$t" ]; then
+              echo "=== $t ==="
+              "./bin/$t"
+            fi
+          done
+
+      - name: Install gnatprove
+        working-directory: cose_ada
+        run: alr with gnatprove
+
+      - name: Run SPARK flow analysis
+        working-directory: cose_ada
+        run: alr exec -- gnatprove -P cose_ada.gpr -j0 --mode=flow
+
+      - name: Verify flow results
+        working-directory: cose_ada
+        shell: bash
+        run: |
+          TOTAL_LINE=$(grep "^Total " obj/gnatprove/gnatprove.out || true)
+          echo "$TOTAL_LINE"
+          if [ -z "$TOTAL_LINE" ]; then
+            echo "ERROR: gnatprove produced no Total summary line."
+            cat obj/gnatprove/gnatprove.out
+            exit 1
+          fi
+          UNPROVED=$(echo "$TOTAL_LINE" | awk '{print $NF}')
+          if [ "$UNPROVED" != "." ] && [ "$UNPROVED" != "0" ]; then
+            echo "ERROR: Found unproved checks: $UNPROVED"
+            cat obj/gnatprove/gnatprove.out
+            exit 1
+          fi
+          echo "All SPARK flow checks clean."

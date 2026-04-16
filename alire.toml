@@ -1,22 +1,43 @@
 name = "cose_ada"
-description = "SPARK-proved COSE (RFC 9052) library for Ada/SPARK"
+description = "COSE (RFC 9052 / 9053) library for Ada 2022"
 version = "0.1.0"
 
 authors = ["Baris Erdem"]
 maintainers = ["Baris Erdem <baris@erdem.dev>"]
 maintainers-logins = ["b-erdem"]
 licenses = "Apache-2.0"
+website = "https://github.com/b-erdem/cose_ada"
 tags = ["cose", "rfc9052", "cbor", "security", "spark", "embedded", "iot", "webauthn"]
 
 long-description = """
-SPARK-proved COSE (CBOR Object Signing and Encryption, RFC 9052/9053)
-implementation for Ada 2022. Supports all six COSE message types:
-COSE_Mac0, COSE_Mac, COSE_Sign1, COSE_Sign, COSE_Encrypt0, and
-COSE_Encrypt. Algorithms: HMAC-SHA-256, HMAC-SHA-512, EdDSA (Ed25519),
-and ChaCha20-Poly1305 AEAD. Uses cbor_ada for all CBOR operations and
-SPARKNaCl for cryptographic primitives. No heap allocation, suitable
-for embedded and safety-critical systems.
+COSE (CBOR Object Signing and Encryption, RFC 9052 / 9053)
+implementation for Ada 2022 with partial SPARK coverage. Supports the
+six COSE message types: COSE_Mac0, COSE_Mac, COSE_Sign1, COSE_Sign,
+COSE_Encrypt0, and COSE_Encrypt. Algorithms: HMAC-SHA-256,
+HMAC-SHA-512, EdDSA (Ed25519), and ChaCha20-Poly1305 AEAD. Uses
+cbor_ada for CBOR operations, hmac_ada for HMAC, and SPARKNaCl for
+Ed25519 and ChaCha20-Poly1305. No heap allocation, suitable for
+embedded and safety-critical systems.
 """
 
 [[depends-on]]
+cbor_ada = "~0.2.0"
+
+[[depends-on]]
+hmac_ada = "~0.1.0"
+
+[[depends-on]]
 sparknacl = "^4.0.1"
+
+# DEV ONLY: sibling-path pins while the sibling crates are not yet in
+# the Alire community index. Strip this block before submitting to the
+# community index.
+[[pins]]
+cbor_ada = { path = "../cbor_ada" }
+
+[[pins]]
+hmac_ada = { path = "../hmac_ada" }
+
+# To run SPARK flow analysis:
+#   alr with gnatprove
+#   alr exec -- gnatprove -P cose_ada.gpr -j0 --mode=flow
