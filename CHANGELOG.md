@@ -6,28 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-04-27
-
-### Changed
-- Bumped `hmac_ada` dependency to `~0.2.0`. The new release makes
-  `HMAC_SHA256.HMAC_Digest` a distinct array type, so the default `=`
-  is constant-time by default. Adapted `COSE.Mac0` and `COSE.Mac` to
-  use explicit conversions when copying tags into `Byte_Array` and
-  when calling `HMAC_SHA256.Equal`.
-- Bumped `cbor_ada` dependency to `~0.2.0`.
-- Tests, gnatprove, and the Python interop helpers moved into a
-  nested `tests/` crate that depends on the published crate via a
-  local `path` pin (per the
-  [Alire crate-testing pattern](https://github.com/alire-project/alire/blob/master/doc/catalog-format-spec.md#using-pins-for-crate-testing)).
-  The published crate now has zero dev-only dependencies.
-- Build/test/proof commands run from inside `tests/`. CI updated to
-  match.
-
-### Fixed
-- `COSE.Sign` body was missing a `use type Interfaces.Unsigned_8`
-  clause needed for the `SV_Value = CBOR.Simple_Null` comparison.
-
-## [0.1.0] - 2026-04-16
+## [0.1.0] - 2026-04-30
 
 Initial public release.
 
@@ -47,6 +26,11 @@ Initial public release.
   between `Storage_Array` and `SPARKNaCl.Byte_Seq`.
 - Storage_Elements-based byte-buffer API (no `Ada.Streams`
   dependency).
+- Nested `tests/` crate hosts test mains, Python interop helpers, and
+  `gnatprove` as dev-only dependencies via a local `path` pin to the
+  top-level crate. The published crate has zero dev-only dependencies.
+- Depends on `cbor_ada ~0.2.0`, `hmac_ada ~0.2.0`, and
+  `sparknacl ^4.0.1` (all from the Alire community index).
 
 ### Fixed
 - Removed redundant `pragma Assume` statements in `COSE.Headers`
