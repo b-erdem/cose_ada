@@ -1,6 +1,6 @@
-with "../cbor_ada/cbor_ada.gpr";
-with "../hmac_ada/hmac_ada.gpr";
-with "sparknacl.gpr";
+with "cbor_ada";
+with "hmac_ada";
+with "sparknacl";
 
 library project Cose_Ada is
 

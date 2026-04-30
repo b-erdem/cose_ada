@@ -12,6 +12,7 @@ package body COSE.Sign is
    pragma SPARK_Mode;
    use COSE.Codec_Utils;
 
+   use type Interfaces.Unsigned_8;
    use type Interfaces.Unsigned_64;
    use type SPARKNaCl.I32;
 

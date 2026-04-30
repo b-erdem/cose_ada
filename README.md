@@ -77,7 +77,7 @@ end Example;
 
 ### COSE_Mac0 (HMAC-SHA-256)
 
-See `test/test_cose_mac0.adb` for a complete example.
+See `tests/src/test_cose_mac0.adb` for a complete example.
 
 ## SPARK status
 
@@ -88,17 +88,20 @@ See `test/test_cose_mac0.adb` for a complete example.
   Level 2 run across the whole crate is work in progress. Do not rely
   on marketing copy that implies otherwise.
 
-To run flow analysis locally:
+## Building, Testing, and Proving
+
+The published crate has no dev-only dependencies. Tests and
+`gnatprove` live in the nested `tests/` crate, which depends on the
+top-level crate via a local `path` pin (see
+[Alire docs](https://github.com/alire-project/alire/blob/master/doc/catalog-format-spec.md#using-pins-for-crate-testing)).
 
 ```
-alr with gnatprove
-alr exec -- gnatprove -P cose_ada.gpr -j0 --mode=flow
-```
+# Build the library
+alr build
 
-## Testing
-
-```
-alr exec -- gprbuild -P test_cose.gpr -p
+# Build and run tests
+cd tests
+alr build
 ./bin/test_cose_sign1
 ./bin/test_cose_mac0
 ./bin/test_cose_mac
@@ -106,11 +109,15 @@ alr exec -- gprbuild -P test_cose.gpr -p
 ./bin/test_cose_encrypt0
 ./bin/test_cose_encrypt
 ./bin/test_interop
+
+# Run SPARK flow analysis
+cd tests
+alr exec -- gnatprove -P ../cose_ada.gpr -j0 --mode=flow
 ```
 
 `test_interop.adb` exchanges messages with a reference Python COSE
-implementation via the helper scripts `test/interop_generate.py` and
-`test/interop_verify_ada.py`.
+implementation via the helper scripts `tests/interop_generate.py` and
+`tests/interop_verify_ada.py`.
 
 ## Security
 
