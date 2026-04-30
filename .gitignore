@@ -1,5 +1,7 @@
 AGENTS.md
+.claude/
 bin/
 obj/
 lib/
 alire/
+tests/config/

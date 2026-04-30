@@ -189,7 +189,8 @@ package body COSE.Mac is
             Status := COSE_Err_Buffer_Too_Small;
             return;
          end if;
-         Msg.Tag (1 .. SHA256.Digest_Length) := Tag_Digest_256;
+         Msg.Tag (1 .. SHA256.Digest_Length) :=
+           Byte_Array (Tag_Digest_256);
          Msg.Tag_Length := SHA256.Digest_Length;
       end if;
 
@@ -324,7 +325,9 @@ package body COSE.Mac is
             end if;
 
             if HMAC_SHA256.Equal
-                 (Msg.Tag (1 .. SHA256.Digest_Length), Expected_Tag)
+                 (HMAC_SHA256.HMAC_Digest
+                    (Msg.Tag (1 .. SHA256.Digest_Length)),
+                  Expected_Tag)
             then
                Status := COSE_OK;
             else
