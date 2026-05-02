@@ -175,10 +175,10 @@ package body COSE.Encrypt0 is
       AAD_Len : Offset;
    begin
       --  Initialize output
-      Msg := (Protected_Header   => (Alg => Alg_ChaCha20_Poly),
+      Msg := (Protected_Header   => (Alg => Alg_ChaCha20_Poly, Crit_Count => 0, Crit_Labels => [others => 0]),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg => Alg_None),
+              Unprotected_Header => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               IV                 => [others => 0],
               IV_Length          => 0,
               Ciphertext         => [others => 0],
@@ -535,10 +535,10 @@ package body COSE.Encrypt0 is
       use CBOR;
       use CBOR.Decoding;
    begin
-      Msg := (Protected_Header   => (Alg => Alg_None),
+      Msg := (Protected_Header   => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg => Alg_None),
+              Unprotected_Header => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               IV                 => [others => 0],
               IV_Length          => 0,
               Ciphertext         => [others => 0],

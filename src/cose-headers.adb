@@ -12,6 +12,26 @@ package body COSE.Headers is
    --  Negative values: EdDSA=-8 (encoded as CBOR neg int with arg 7),
    --                   ES256=-7 (encoded as CBOR neg int with arg 6)
 
+   function Is_Recognized (L : CBOR.UInt64) return Boolean is
+     (L >= 1 and then L <= 6);
+
+   procedure Validate_Crit
+     (Hdr    : Header_Map;
+      Status : out COSE_Status)
+   is
+   begin
+      for I in 1 .. Hdr.Crit_Count loop
+         pragma Loop_Invariant
+           (Hdr.Crit_Count >= 0
+            and then Hdr.Crit_Count <= Max_Crit_Labels);
+         if not Is_Recognized (Hdr.Crit_Labels (I)) then
+            Status := COSE_Err_Critical_Unknown;
+            return;
+         end if;
+      end loop;
+      Status := COSE_OK;
+   end Validate_Crit;
+
    procedure Encode_Alg
      (Alg    : Algorithm_Id;
       Output : out Byte_Array;
@@ -149,7 +169,9 @@ package body COSE.Headers is
       use CBOR;
       use CBOR.Decoding;
    begin
-      Hdr := (Alg => Alg_None);
+      Hdr := (Alg         => Alg_None,
+              Crit_Count  => 0,
+              Crit_Labels => [others => 0]);
 
       if Data'Length = 0 then
          Status := COSE_OK;
@@ -221,37 +243,83 @@ package body COSE.Headers is
                         return;
                      end if;
 
-                     if Label = UInt64 (Label_Alg) then
-                        --  Algorithm value: positive or negative int
-                        if VR.Item.Kind = MT_Unsigned_Integer then
-                           if VR.Item.UInt_Value = 5 then
-                              Hdr.Alg := Alg_HS256;
-                           elsif VR.Item.UInt_Value = 4 then
-                              Hdr.Alg := Alg_HS512;
-                           elsif VR.Item.UInt_Value = 24 then
-                              Hdr.Alg := Alg_ChaCha20_Poly;
-                           else
-                              Status := COSE_Err_Invalid_Algorithm;
-                              return;
-                           end if;
-                        elsif VR.Item.Kind = MT_Negative_Integer then
-                           --  CBOR negative: value = -1 - arg
-                           if VR.Item.NInt_Arg = 7 then
-                              --  -1 - 7 = -8 = EdDSA
-                              Hdr.Alg := Alg_EdDSA;
-                           elsif VR.Item.NInt_Arg = 6 then
-                              --  -1 - 6 = -7 = ES256
-                              Hdr.Alg := Alg_ES256;
-                           else
-                              Status := COSE_Err_Invalid_Algorithm;
-                              return;
-                           end if;
-                        else
-                           Status := COSE_Err_Invalid_Algorithm;
-                           return;
-                        end if;
-                     end if;
-                     --  Other labels: silently skip for now
+                      if Label = UInt64 (Label_Alg) then
+                         --  Algorithm value: positive or negative int
+                         if VR.Item.Kind = MT_Unsigned_Integer then
+                            if VR.Item.UInt_Value = 5 then
+                               Hdr.Alg := Alg_HS256;
+                            elsif VR.Item.UInt_Value = 4 then
+                               Hdr.Alg := Alg_HS512;
+                            elsif VR.Item.UInt_Value = 24 then
+                               Hdr.Alg := Alg_ChaCha20_Poly;
+                            else
+                               Status := COSE_Err_Invalid_Algorithm;
+                               return;
+                            end if;
+                         elsif VR.Item.Kind = MT_Negative_Integer then
+                            --  CBOR negative: value = -1 - arg
+                            if VR.Item.NInt_Arg = 7 then
+                               --  -1 - 7 = -8 = EdDSA
+                               Hdr.Alg := Alg_EdDSA;
+                            elsif VR.Item.NInt_Arg = 6 then
+                               --  -1 - 6 = -7 = ES256
+                               Hdr.Alg := Alg_ES256;
+                            else
+                               Status := COSE_Err_Invalid_Algorithm;
+                               return;
+                            end if;
+                         else
+                            Status := COSE_Err_Invalid_Algorithm;
+                            return;
+                         end if;
+                      elsif Label = UInt64 (Label_Crit) then
+                         --  RFC 9052 §3.1: crit value is an array
+                         --  of integer labels that must be understood
+                         if VR.Item.Kind /= MT_Array then
+                            Status := COSE_Err_Invalid_Message;
+                            return;
+                         end if;
+                         declare
+                            Crit_Pos : Offset := VR.Next;
+                            Crit_Rem : UInt64 := VR.Item.Arr_Count;
+                         begin
+                            while Crit_Rem > 0 loop
+                               pragma Loop_Invariant
+                                 (Crit_Pos >= Data'First);
+                               pragma Loop_Invariant
+                                 (Hdr.Crit_Count <= Max_Crit_Labels);
+                               if Crit_Pos > Data'Last then
+                                  Status := COSE_Err_CBOR_Decode;
+                                  return;
+                               end if;
+                               if Hdr.Crit_Count >= Max_Crit_Labels then
+                                  Status := COSE_Err_Invalid_Message;
+                                  return;
+                               end if;
+                               declare
+                                  CR : constant Decode_Result :=
+                                    Decode (Data, Crit_Pos);
+                               begin
+                                  if CR.Status /= CBOR.OK then
+                                     Status := COSE_Err_CBOR_Decode;
+                                     return;
+                                  end if;
+                                  if CR.Item.Kind /= MT_Unsigned_Integer
+                                  then
+                                     Status := COSE_Err_Invalid_Message;
+                                     return;
+                                  end if;
+                                  Hdr.Crit_Count :=
+                                    Hdr.Crit_Count + 1;
+                                  Hdr.Crit_Labels (Hdr.Crit_Count) :=
+                                    CR.Item.UInt_Value;
+                                  Crit_Pos := CR.Next;
+                               end;
+                               Crit_Rem := Crit_Rem - 1;
+                            end loop;
+                         end;
+                      end if;
+                      --  Other labels: silently skip
 
                      Pos := VR.Next;
                   end;
@@ -262,7 +330,9 @@ package body COSE.Headers is
          end;
       end;
 
-      Status := COSE_OK;
-   end Decode_Protected;
+       Status := COSE_OK;
+
+       Validate_Crit (Hdr, Status);
+    end Decode_Protected;
 
 end COSE.Headers;

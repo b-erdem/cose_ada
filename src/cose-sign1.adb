@@ -216,10 +216,10 @@ package body COSE.Sign1 is
       SK     : SPARKNaCl.Sign.Signing_SK;
    begin
       --  Initialize output
-      Msg := (Protected_Header   => (Alg => Alg_EdDSA),
+      Msg := (Protected_Header   => (Alg => Alg_EdDSA, Crit_Count => 0, Crit_Labels => [others => 0]),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg => Alg_None),
+              Unprotected_Header => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               Payload            => [others => 0],
               Payload_Length     => 0,
               Signature          => [others => 0],
@@ -510,10 +510,10 @@ package body COSE.Sign1 is
       use CBOR;
       use CBOR.Decoding;
    begin
-      Msg := (Protected_Header   => (Alg => Alg_None),
+      Msg := (Protected_Header   => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg => Alg_None),
+              Unprotected_Header => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               Payload            => [others => 0],
               Payload_Length     => 0,
               Signature          => [others => 0],

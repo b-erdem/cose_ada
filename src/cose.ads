@@ -69,8 +69,15 @@ package COSE is
    --  Header map
    ---------------------------------------------------------------------------
 
+   Max_Crit_Labels : constant := 16;
+
+   type Crit_Label_Array is
+     array (1 .. Max_Crit_Labels) of Interfaces.Unsigned_64;
+
    type Header_Map is record
-      Alg        : Algorithm_Id := Alg_None;
+      Alg         : Algorithm_Id := Alg_None;
+      Crit_Count  : Natural := 0;
+      Crit_Labels : Crit_Label_Array := [others => 0];
    end record;
 
    ---------------------------------------------------------------------------
@@ -236,7 +243,8 @@ package COSE is
       COSE_Err_Missing_Header,
       COSE_Err_Payload_Too_Large,
       COSE_Err_Key_Too_Short,
-      COSE_Err_Decryption_Failed);
+      COSE_Err_Decryption_Failed,
+      COSE_Err_Critical_Unknown);
 
    ---------------------------------------------------------------------------
    --  Write_Buffer: accumulator for building byte sequences

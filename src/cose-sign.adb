@@ -230,10 +230,10 @@ package body COSE.Sign is
       S         : COSE_Status;
    begin
       --  Initialize message with empty body protected header
-      Msg := (Protected_Header   => (Alg => Alg_None),
+      Msg := (Protected_Header   => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg => Alg_None),
+              Unprotected_Header => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               Payload            => [others => 0],
               Payload_Length     => 0,
               Signers            => [others => Default_Signer],
@@ -607,10 +607,10 @@ package body COSE.Sign is
       use CBOR.Decoding;
       Default_Signer : COSE_Signer;
    begin
-      Msg := (Protected_Header   => (Alg => Alg_None),
+      Msg := (Protected_Header   => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg => Alg_None),
+              Unprotected_Header => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               Payload            => [others => 0],
               Payload_Length     => 0,
               Signers            => [others => Default_Signer],

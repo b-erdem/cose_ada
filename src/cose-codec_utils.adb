@@ -17,7 +17,9 @@ package body COSE.Codec_Utils is
    is
       use CBOR;
    begin
-      Hdr := (Alg => Alg_None);
+      Hdr := (Alg         => Alg_None,
+              Crit_Count  => 0,
+              Crit_Labels => [others => 0]);
 
       if Idx > R.Count then
          Status := COSE_Err_Invalid_Message;

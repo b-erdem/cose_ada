@@ -114,10 +114,10 @@ package body COSE.Mac is
       Tag_Digest_256 : HMAC_SHA256.HMAC_Digest;
    begin
       if Alg /= Alg_HS256 and then Alg /= Alg_HS512 then
-         Msg := (Protected_Header   => (Alg => Alg_None),
+         Msg := (Protected_Header   => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
                  Protected_Encoded  => [others => 0],
                  Protected_Len      => 0,
-                 Unprotected_Header => (Alg => Alg_None),
+                 Unprotected_Header => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
                  Payload            => [others => 0],
                  Payload_Length     => 0,
                  Tag                => [others => 0],
@@ -128,10 +128,10 @@ package body COSE.Mac is
          return;
       end if;
 
-      Msg := (Protected_Header   => (Alg => Use_Alg),
+      Msg := (Protected_Header   => (Alg => Use_Alg, Crit_Count => 0, Crit_Labels => [others => 0]),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg => Alg_None),
+              Unprotected_Header => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               Payload            => [others => 0],
               Payload_Length     => 0,
               Tag                => [others => 0],
@@ -477,10 +477,10 @@ package body COSE.Mac is
       use CBOR.Decoding;
       Default_Recip : COSE_Recipient;
    begin
-      Msg := (Protected_Header   => (Alg => Alg_None),
+      Msg := (Protected_Header   => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg => Alg_None),
+              Unprotected_Header => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               Payload            => [others => 0],
               Payload_Length     => 0,
               Tag                => [others => 0],

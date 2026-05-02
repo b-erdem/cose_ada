@@ -504,6 +504,117 @@ begin
       end if;
    end;
 
+   --  Test 14: crit header with unknown label => COSE_Err_Critical_Unknown
+   --  CBOR: 17([h'A2010502811864', {}, h'74657374', h'00' * 32])
+   --  Protected = {1: 5, 2: [100]}  (100 is not a recognized label)
+   Put_Line ("");
+   Put_Line ("Test 14: crit header with unknown label");
+   declare
+      Crit_Unknown : Byte_Array (1 .. 50) := [others => 0];
+   begin
+      Crit_Unknown (1) := 16#D1#;          --  tag 17
+      Crit_Unknown (2) := 16#84#;          --  array(4)
+      Crit_Unknown (3) := 16#47#;          --  bstr(7)
+      Crit_Unknown (4) := 16#A2#;          --  map(2)
+      Crit_Unknown (5) := 16#01#;          --  key 1 (alg)
+      Crit_Unknown (6) := 16#05#;          --  val 5 (HS256)
+      Crit_Unknown (7) := 16#02#;          --  key 2 (crit)
+      Crit_Unknown (8) := 16#81#;          --  array(1)
+      Crit_Unknown (9) := 16#18#;          --  uint(100) header
+      Crit_Unknown (10) := 16#64#;         --  uint(100) arg
+      Crit_Unknown (11) := 16#A0#;         --  {} empty unprotected
+      Crit_Unknown (12) := 16#44#;         --  bstr(4)
+      Crit_Unknown (13) := 16#74#;         --  't'
+      Crit_Unknown (14) := 16#65#;         --  'e'
+      Crit_Unknown (15) := 16#73#;         --  's'
+      Crit_Unknown (16) := 16#74#;         --  't'
+      Crit_Unknown (17) := 16#58#;         --  bstr(32) header
+      Crit_Unknown (18) := 16#20#;         --  bstr(32) arg
+      --  bytes 19..50 are zero (dummy tag)
+      declare
+         Dec_Msg : COSE_Mac0_Message;
+      begin
+         Mac0.Decode (Crit_Unknown, Dec_Msg, Status);
+         Check ("crit with unknown label => Critical_Unknown",
+                Status = COSE_Err_Critical_Unknown);
+      end;
+   end;
+
+   --  Test 15: crit header with recognized label => OK
+   --  Protected = {1: 5, 2: [1]}  (1 = alg, recognized)
+   Put_Line ("");
+   Put_Line ("Test 15: crit header with recognized label");
+   declare
+      Crit_Known : Byte_Array (1 .. 49) := [others => 0];
+   begin
+      Crit_Known (1) := 16#D1#;            --  tag 17
+      Crit_Known (2) := 16#84#;            --  array(4)
+      Crit_Known (3) := 16#46#;            --  bstr(6)
+      Crit_Known (4) := 16#A2#;            --  map(2)
+      Crit_Known (5) := 16#01#;            --  key 1 (alg)
+      Crit_Known (6) := 16#05#;            --  val 5 (HS256)
+      Crit_Known (7) := 16#02#;            --  key 2 (crit)
+      Crit_Known (8) := 16#81#;            --  array(1)
+      Crit_Known (9) := 16#01#;            --  [1] (alg is recognized)
+      Crit_Known (10) := 16#A0#;           --  {} empty unprotected
+      Crit_Known (11) := 16#44#;           --  bstr(4)
+      Crit_Known (12) := 16#74#;           --  't'
+      Crit_Known (13) := 16#65#;           --  'e'
+      Crit_Known (14) := 16#73#;           --  's'
+      Crit_Known (15) := 16#74#;           --  't'
+      Crit_Known (16) := 16#58#;           --  bstr(32) header
+      Crit_Known (17) := 16#20#;           --  bstr(32) arg
+      --  bytes 18..49 are zero (dummy tag)
+      declare
+         Dec_Msg : COSE_Mac0_Message;
+      begin
+         Mac0.Decode (Crit_Known, Dec_Msg, Status);
+         Check ("crit with known label => OK", Status = COSE_OK);
+         if Status = COSE_OK then
+            Check ("crit recognized: alg = HS256",
+                   Dec_Msg.Protected_Header.Alg = Alg_HS256);
+            Check ("crit recognized: Crit_Count = 1",
+                   Dec_Msg.Protected_Header.Crit_Count = 1);
+         end if;
+      end;
+   end;
+
+   --  Test 16: crit header with mixed known+unknown => Critical_Unknown
+   --  Protected = {1: 5, 2: [1, 100]}  (100 is unknown)
+   Put_Line ("");
+   Put_Line ("Test 16: crit header with mixed known+unknown");
+   declare
+      Crit_Mixed : Byte_Array (1 .. 51) := [others => 0];
+   begin
+      Crit_Mixed (1) := 16#D1#;            --  tag 17
+      Crit_Mixed (2) := 16#84#;            --  array(4)
+      Crit_Mixed (3) := 16#48#;            --  bstr(8)
+      Crit_Mixed (4) := 16#A2#;            --  map(2)
+      Crit_Mixed (5) := 16#01#;            --  key 1 (alg)
+      Crit_Mixed (6) := 16#05#;            --  val 5 (HS256)
+      Crit_Mixed (7) := 16#02#;            --  key 2 (crit)
+      Crit_Mixed (8) := 16#82#;            --  array(2)
+      Crit_Mixed (9) := 16#01#;            --  1 (known)
+      Crit_Mixed (10) := 16#18#;           --  uint(100) header
+      Crit_Mixed (11) := 16#64#;           --  uint(100) arg
+      Crit_Mixed (12) := 16#A0#;           --  {} empty unprotected
+      Crit_Mixed (13) := 16#44#;           --  bstr(4)
+      Crit_Mixed (14) := 16#74#;           --  't'
+      Crit_Mixed (15) := 16#65#;           --  'e'
+      Crit_Mixed (16) := 16#73#;           --  's'
+      Crit_Mixed (17) := 16#74#;           --  't'
+      Crit_Mixed (18) := 16#58#;           --  bstr(32) header
+      Crit_Mixed (19) := 16#20#;           --  bstr(32) arg
+      --  bytes 20..51 are zero (dummy tag)
+      declare
+         Dec_Msg : COSE_Mac0_Message;
+      begin
+         Mac0.Decode (Crit_Mixed, Dec_Msg, Status);
+         Check ("crit mixed known+unknown => Critical_Unknown",
+                Status = COSE_Err_Critical_Unknown);
+      end;
+   end;
+
    --  Summary
    Put_Line ("");
    Put_Line ("=== Results ===");

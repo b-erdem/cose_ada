@@ -131,10 +131,10 @@ package body COSE.Encrypt is
       AAD_Buf  : Byte_Array (1 .. Max_Structure_Length) := [others => 0];
       AAD_Len  : Offset;
    begin
-      Msg := (Protected_Header   => (Alg => Alg_ChaCha20_Poly),
+      Msg := (Protected_Header   => (Alg => Alg_ChaCha20_Poly, Crit_Count => 0, Crit_Labels => [others => 0]),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg => Alg_None),
+              Unprotected_Header => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               IV                 => [others => 0],
               IV_Length          => 0,
               Ciphertext         => [others => 0],
@@ -496,10 +496,10 @@ package body COSE.Encrypt is
       use CBOR.Decoding;
       Default_Recip : COSE_Recipient;
    begin
-      Msg := (Protected_Header   => (Alg => Alg_None),
+      Msg := (Protected_Header   => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               Protected_Encoded  => [others => 0],
               Protected_Len      => 0,
-              Unprotected_Header => (Alg => Alg_None),
+              Unprotected_Header => (Alg => Alg_None, Crit_Count => 0, Crit_Labels => [others => 0]),
               IV                 => [others => 0],
               IV_Length          => 0,
               Ciphertext         => [others => 0],
