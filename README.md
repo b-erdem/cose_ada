@@ -130,10 +130,13 @@ supported versions, and the scope of security claims. Key points:
   decoder reads `alg` only from the protected header, never from the
   unprotected header, so a tampered unprotected `alg` cannot change
   the algorithm used for verification.
-- **`crit` header is not yet enforced**. If a message sets the `crit`
-  (critical) header parameter listing labels the recipient must
-  understand, `cose_ada` currently does not act on it. Do not accept
-  messages with `crit` from untrusted senders.
+- **`crit` header enforcement (RFC 9052 §3.1)**: every verify and
+  decrypt path calls `COSE.Headers.Validate_Crit` on the decoded
+  protected header. Any unrecognised label in `crit` causes the
+  operation to fail with `COSE_Err_Critical_Unknown` before any
+  cryptographic check runs. Oversized `crit` arrays
+  (> `Max_Crit_Labels` = 16) are rejected with
+  `COSE_Err_Invalid_Message`.
 - **No formal constant-time claim** beyond what the underlying
   primitives (`hmac_ada`, SPARKNaCl) provide.
 

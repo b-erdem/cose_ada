@@ -13,6 +13,14 @@ Initial public release.
 ### Added
 - All six COSE message types per RFC 9052: `COSE_Sign1`, `COSE_Sign`,
   `COSE_Mac0`, `COSE_Mac`, `COSE_Encrypt0`, `COSE_Encrypt`.
+- `crit` header enforcement (RFC 9052 §3.1). Every verify and decrypt
+  path calls `COSE.Headers.Validate_Crit` on the decoded protected
+  header; any label outside the recognised common-header range
+  fails the operation with `COSE_Err_Critical_Unknown` before any
+  cryptographic check runs. Oversized `crit` arrays
+  (> `Max_Crit_Labels` = 16) are rejected with
+  `COSE_Err_Invalid_Message`. Adds `Crit_Count` and `Crit_Labels`
+  fields to `Header_Map`.
 - EdDSA / Ed25519 signing and verification via SPARKNaCl (alg -8).
 - HMAC-SHA-256 and HMAC-SHA-512 MAC via hmac_ada (alg 5, 4).
 - ChaCha20-Poly1305 AEAD via SPARKNaCl (alg 24).

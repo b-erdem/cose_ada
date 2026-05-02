@@ -43,10 +43,20 @@ audited external crates (SPARKNaCl for Ed25519 and ChaCha20-Poly1305,
   `COSE_Err_Invalid_Algorithm`. A tampered unprotected `alg` cannot
   change the algorithm used because the decoder reads `alg` only
   from the protected header.
+- **`crit` header enforcement (RFC 9052 §3.1)**: each verify and
+  decrypt path calls `COSE.Headers.Validate_Crit` on the protected
+  header it just decoded. Any label inside `crit` that the recipient
+  does not recognise (currently any value outside the standard COSE
+  common-headers range 1..6) causes the operation to fail with
+  `COSE_Err_Critical_Unknown` before any cryptographic check runs.
+  The decoder caps `crit` arrays at `Max_Crit_Labels` (16) entries
+  and rejects oversized arrays with `COSE_Err_Invalid_Message`. The
+  encoder does not emit `crit` because the library only produces
+  algorithms that are themselves common-header labels.
 - **Structured errors**: every public procedure returns a
   `COSE_Status` value; a malformed CBOR input, unrecognised algorithm,
-  length overflow, or signature failure produces a distinct status,
-  never an unhandled exception.
+  unknown `crit` label, length overflow, or signature failure produces
+  a distinct status, never an unhandled exception.
 - **No heap allocation**: all buffers are caller-provided or
   stack-resident.
 - **No `Unchecked_Conversion`, no `pragma Suppress`, no
@@ -62,11 +72,6 @@ audited external crates (SPARKNaCl for Ed25519 and ChaCha20-Poly1305,
   implied a stronger guarantee; that claim was removed for 0.1.0 and
   will be re-introduced only when a clean proof run is reproducible
   in CI.
-- **`crit` header parameter is not enforced.** RFC 9052 §3.1 requires
-  recipients to reject messages whose `crit` parameter lists labels
-  the recipient does not understand. `cose_ada` currently does not
-  parse or act on `crit`. Do NOT accept messages with `crit` from
-  untrusted senders.
 - **Counter signatures (RFC 9054) are not implemented.**
 - **ES256 / ECDSA-P-256 signing and verification are not yet
   integrated** with `p256_ada`; the algorithm identifier encode /
@@ -80,8 +85,6 @@ audited external crates (SPARKNaCl for Ed25519 and ChaCha20-Poly1305,
 
 - Build with `-gnata` (or `pragma Assertion_Policy (Check)`) if you
   are not using SPARK to verify preconditions statically.
-- Reject messages whose protected header carries `crit` until the
-  library supports it.
 - Validate Ed25519 public keys (length = 32) and ECDSA public keys
   (length = 64, X||Y on curve) at your application layer before
   calling `Verify`.
