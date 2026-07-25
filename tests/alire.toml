@@ -3,7 +3,7 @@ description = "Internal test + proof crate for cose_ada (not published)"
 version = "0.0.0"
 
 authors = ["Baris Erdem"]
-maintainers = ["Baris Erdem <baris@erdem.dev>"]
+maintainers = ["Baris Erdem <brserdem@proton.me>"]
 maintainers-logins = ["b-erdem"]
 licenses = "Apache-2.0"
 

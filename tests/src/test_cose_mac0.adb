@@ -1,4 +1,4 @@
---  Copyright (C) 2025 Baris Erdem <baris@erdem.dev>
+--  Copyright (C) 2025 Baris Erdem <brserdem@proton.me>
 --  SPDX-License-Identifier: Apache-2.0
 
 --  Test program for COSE_Mac0 with HMAC-SHA-256.

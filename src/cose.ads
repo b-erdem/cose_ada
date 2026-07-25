@@ -1,4 +1,4 @@
---  Copyright (C) 2025 Baris Erdem <baris@erdem.dev>
+--  Copyright (C) 2025 Baris Erdem <brserdem@proton.me>
 --  SPDX-License-Identifier: Apache-2.0
 
 --  COSE (RFC 9052/9053) core types and constants for Ada/SPARK.

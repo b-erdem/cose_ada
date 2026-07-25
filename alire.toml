@@ -3,7 +3,7 @@ description = "COSE (RFC 9052 / 9053) library for Ada 2022"
 version = "0.1.0"
 
 authors = ["Baris Erdem"]
-maintainers = ["Baris Erdem <baris@erdem.dev>"]
+maintainers = ["Baris Erdem <brserdem@proton.me>"]
 maintainers-logins = ["b-erdem"]
 licenses = "Apache-2.0"
 website = "https://github.com/b-erdem/cose_ada"

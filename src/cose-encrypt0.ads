@@ -1,4 +1,4 @@
---  Copyright (C) 2025 Baris Erdem <baris@erdem.dev>
+--  Copyright (C) 2025 Baris Erdem <brserdem@proton.me>
 --  SPDX-License-Identifier: Apache-2.0
 
 --  COSE_Encrypt0 (RFC 9052 Section 5.3) -- direct encryption.
