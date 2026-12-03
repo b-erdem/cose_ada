@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Corrected the COSE algorithm identifier for HMAC 512/512 to 7. Earlier
+  versions emitted 4, which RFC 9053 assigns to HMAC 256/64. Regenerate
+  affected messages with the original payload and key. Changing the header
+  bytes invalidates the existing tag.
+
 ## [0.1.0] - 2026-04-30
 
 Initial public release.

@@ -69,7 +69,7 @@ package body COSE.Codec_Utils is
                then
                   case R.Items (Idx).UInt_Value is
                      when 5  => Hdr.Alg := Alg_HS256;
-                     when 4  => Hdr.Alg := Alg_HS512;
+                     when HMAC_512_512_Id => Hdr.Alg := Alg_HS512;
                      when 24 => Hdr.Alg := Alg_ChaCha20_Poly;
                      when others => null;
                   end case;

@@ -8,7 +8,7 @@ package body COSE.Headers is
    pragma SPARK_Mode;
 
    --  Map Algorithm_Id to its CBOR integer value.
-   --  Positive values: HS256=5, HS512=4
+   --  Positive values: HS256=5, HS512=7
    --  Negative values: EdDSA=-8 (encoded as CBOR neg int with arg 7),
    --                   ES256=-7 (encoded as CBOR neg int with arg 6)
 
@@ -66,7 +66,7 @@ package body COSE.Headers is
             end;
          when Alg_HS512 =>
             declare
-               V : constant Byte_Array := Encode_Unsigned (4);
+               V : constant Byte_Array := Encode_Unsigned (HMAC_512_512_Id);
             begin
                Val_Enc (1 .. V'Length) := V;
                Val_Len := V'Length;
@@ -248,7 +248,7 @@ package body COSE.Headers is
                          if VR.Item.Kind = MT_Unsigned_Integer then
                             if VR.Item.UInt_Value = 5 then
                                Hdr.Alg := Alg_HS256;
-                            elsif VR.Item.UInt_Value = 4 then
+                            elsif VR.Item.UInt_Value = HMAC_512_512_Id then
                                Hdr.Alg := Alg_HS512;
                             elsif VR.Item.UInt_Value = 24 then
                                Hdr.Alg := Alg_ChaCha20_Poly;

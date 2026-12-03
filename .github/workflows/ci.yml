@@ -39,11 +39,9 @@ jobs:
         shell: bash
         run: |
           for t in test_cose_sign1 test_cose_mac0 test_cose_mac \
-                   test_cose_sign test_cose_encrypt0 test_cose_encrypt; do
-            if [ -x "./bin/$t" ]; then
-              echo "=== $t ==="
-              "./bin/$t"
-            fi
+                   test_cose_sign test_cose_encrypt0 test_cose_encrypt test_interop; do
+            echo "=== $t ==="
+            "./bin/$t"
           done
 
       - name: Run SPARK flow analysis
