@@ -390,6 +390,16 @@ package body COSE.Sign is
       Structure_Buf : Byte_Array (1 .. Max_Structure_Length) := [others => 0];
       Structure_Len : Offset;
    begin
+      Status := Check_Headers (Msg.Protected_Encoded, Msg.Protected_Len,
+                               Msg.Protected_Header, Msg.Unprotected_Header);
+      if Status /= COSE_OK then
+         return;
+      end if;
+      --  COSE_Sign selects its algorithm from the signer layer.
+      if Msg.Protected_Header.Crit_Count > 0 then
+         Status := COSE_Err_Critical_Unknown;
+         return;
+      end if;
       if Offset (Signer_Idx) > Msg.Signer_Count then
          Status := COSE_Err_Invalid_Message;
          return;
@@ -398,6 +408,11 @@ package body COSE.Sign is
       declare
          Sgn : COSE_Signer renames Msg.Signers (Signer_Idx);
       begin
+         Status := Check_Headers (Sgn.Protected_Encoded, Sgn.Protected_Len,
+                                  Sgn.Protected_Header, Sgn.Unprotected_Header);
+         if Status /= COSE_OK then
+            return;
+         end if;
          if Sgn.Protected_Header.Alg /= Alg_EdDSA then
             Status := COSE_Err_Invalid_Algorithm;
             return;
@@ -678,7 +693,7 @@ package body COSE.Sign is
                     Get_String (Data, Prot_Ref);
                begin
                   Msg.Protected_Encoded (1 .. Prot_Ref.Length) := Prot_Bytes;
-                  Msg.Protected_Len := Prot_Ref.Length;
+                  Msg.Protected_Len := Protected_Length (Prot_Bytes);
                   declare
                      HS : COSE_Status;
                   begin
@@ -686,6 +701,9 @@ package body COSE.Sign is
                        (Prot_Bytes, Msg.Protected_Header, HS);
                      if HS /= COSE_OK then
                         Status := HS; return;
+                     elsif Msg.Protected_Header.Crit_Count > 0 then
+                        Status := COSE_Err_Critical_Unknown;
+                        return;
                      end if;
                   end;
                end;
@@ -697,7 +715,7 @@ package body COSE.Sign is
          Idx := Idx + 1;
 
          --  Element 2: unprotected header (map)
-         Parse_Unprotected_Alg (R, Idx, Msg.Unprotected_Header, Status);
+         Read_Unprotected (Data, R, Idx, Msg.Unprotected_Header, Status);
          if Status /= COSE_OK then
             return;
          end if;
@@ -799,7 +817,7 @@ package body COSE.Sign is
                            Msg.Signers (S_Idx).Protected_Encoded
                              (1 .. SP_Ref.Length) := SP_Bytes;
                            Msg.Signers (S_Idx).Protected_Len :=
-                             SP_Ref.Length;
+                             Protected_Length (SP_Bytes);
                            declare
                               HS : COSE_Status;
                            begin
@@ -818,28 +836,10 @@ package body COSE.Sign is
                   end if;
                   Idx := Idx + 1;
 
-                  --  Signer unprotected (skip map)
-                  if Idx > R.Count then
-                     Status := COSE_Err_Invalid_Message; return;
+                  Read_Unprotected (Data, R, Idx, Msg.Signers (S_Idx).Unprotected_Header, Status);
+                  if Status /= COSE_OK then
+                     return;
                   end if;
-                  if R.Items (Idx).Kind /= MT_Map then
-                     Status := COSE_Err_Invalid_Message; return;
-                  end if;
-                  declare
-                     Skip : CBOR.UInt64 := R.Items (Idx).Map_Count * 2;
-                  begin
-                     if Idx = Item_Count'Last then
-                        Status := COSE_Err_Invalid_Message; return;
-                     end if;
-                     Idx := Idx + 1;
-                     while Skip > 0 loop
-                        if Idx > R.Count or else Idx = Item_Count'Last then
-                           Status := COSE_Err_Invalid_Message; return;
-                        end if;
-                        Idx := Idx + 1;
-                        Skip := Skip - 1;
-                     end loop;
-                  end;
 
                   --  Signature bytes
                   if Idx > R.Count then

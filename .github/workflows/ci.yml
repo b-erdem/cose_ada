@@ -67,3 +67,9 @@ jobs:
             exit 1
           fi
           echo "All SPARK flow checks clean."
+
+      - name: Prove header parsing and encoding
+        working-directory: tests
+        run: |
+          alr exec -- gnatprove -P ../cose_ada.gpr -j2 --level=1 --prover=z3,cvc5 \
+            --timeout=12 --checks-as-errors=on -u cose-codec_utils.adb cose-headers.adb

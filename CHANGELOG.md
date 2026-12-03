@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Enforce critical parameters on the layer that processes them. Validate
+  header order, duplicate keys and nested values. Bind verification to the
+  protected wire bytes, including signer and recipient headers.
+
 - Corrected the COSE algorithm identifier for HMAC 512/512 to 7. Earlier
   versions emitted 4, which RFC 9053 assigns to HMAC 256/64. Regenerate
   affected messages with the original payload and key. Changing the header
