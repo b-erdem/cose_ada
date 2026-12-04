@@ -19,7 +19,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Alire
-        uses: alire-project/setup-alire@v3
+        uses: alire-project/setup-alire@v4
+        with:
+          version: '2.1.1'
 
       - name: Build library (top-level crate)
         run: alr build
@@ -39,11 +41,9 @@ jobs:
         shell: bash
         run: |
           for t in test_cose_sign1 test_cose_mac0 test_cose_mac \
-                   test_cose_sign test_cose_encrypt0 test_cose_encrypt; do
-            if [ -x "./bin/$t" ]; then
-              echo "=== $t ==="
-              "./bin/$t"
-            fi
+                   test_cose_sign test_cose_encrypt0 test_cose_encrypt test_interop; do
+            echo "=== $t ==="
+            "./bin/$t"
           done
 
       - name: Run SPARK flow analysis
@@ -69,3 +69,9 @@ jobs:
             exit 1
           fi
           echo "All SPARK flow checks clean."
+
+      - name: Prove header parsing and encoding
+        working-directory: tests
+        run: |
+          alr exec -- gnatprove -P ../cose_ada.gpr -j2 --level=1 --prover=z3,cvc5 \
+            --timeout=12 --checks-as-errors=on -u cose-codec_utils.adb cose-headers.adb

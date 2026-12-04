@@ -124,19 +124,18 @@ implementation via the helper scripts `tests/interop_generate.py` and
 See [SECURITY.md](SECURITY.md) for the vulnerability-reporting policy,
 supported versions, and the scope of security claims. Key points:
 
-- **Algorithm enforcement**: each verify procedure checks that the
-  decoded protected-header `alg` matches the algorithm it implements.
-  Mismatches are rejected with `COSE_Err_Invalid_Algorithm`. The
-  decoder reads `alg` only from the protected header, never from the
-  unprotected header, so a tampered unprotected `alg` cannot change
-  the algorithm used for verification.
-- **`crit` header enforcement (RFC 9052 §3.1)**: every verify and
-  decrypt path calls `COSE.Headers.Validate_Crit` on the decoded
-  protected header. Any unrecognised label in `crit` causes the
-  operation to fail with `COSE_Err_Critical_Unknown` before any
-  cryptographic check runs. Oversized `crit` arrays
-  (> `Max_Crit_Labels` = 16) are rejected with
-  `COSE_Err_Invalid_Message`.
+- Verification and decryption check the protected bytes against the parsed
+  algorithm and critical labels, including for caller-constructed records.
+  MAC and MAC0 retain their unprotected algorithm fallback for an empty
+  protected map.
+- A critical label must occur in the same protected map and its operation
+  must process it. This profile supports critical `alg` on MAC, AEAD and
+  signature layers that select the algorithm. COSE_Sign selects it on
+  the signer. Direct-key recipients support no critical parameters.
+  The decoder rejects duplicate map keys, empty critical arrays and
+  `crit` in an unprotected map. It skips complete optional extension
+  values. Labels may be integers or definite-length UTF-8 text strings.
+  [RFC 9052 §3.1](https://www.rfc-editor.org/rfc/rfc9052.html#section-3.1)
 - **No formal constant-time claim** beyond what the underlying
   primitives (`hmac_ada`, SPARKNaCl) provide.
 

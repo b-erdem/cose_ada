@@ -29,7 +29,7 @@ package COSE.Headers is
    Label_IV : constant := 5;
    Label_Partial_IV : constant := 6;
 
-   --  Encode the algorithm from a Header_Map into CBOR map bytes.
+   --  Encode the algorithm and any supported critical labels into a CBOR map.
    --  Result goes into Protected_Encoded/Protected_Len of the message.
    --  If Alg = Alg_None, produces an empty byte string (zero-length bstr).
    procedure Encode_Protected

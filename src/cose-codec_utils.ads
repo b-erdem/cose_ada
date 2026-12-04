@@ -30,20 +30,38 @@ private package COSE.Codec_Utils is
                   and then Buf.Length >= 0
                   and then Buf.Length <= Buf.Capacity;
 
-   --  Parse a COSE unprotected-header map from a Decode_All_Result,
-   --  extracting only the algorithm identifier (label 1) into Hdr.Alg.
-   --  All other header parameters are skipped.  On entry, Idx points
-   --  at the map item; on success, Idx is advanced past the last pair
-   --  value (ready for the next COSE element).
-   --
-   --  This centralises the unprotected-header parsing loop that was
-   --  previously duplicated across Mac0/Mac/Sign1/Sign (finding #10).
-   procedure Parse_Unprotected_Alg
-     (R      : CBOR.Decode_All_Result;
-      Idx    : in out CBOR.Item_Count;
-      Hdr    : out Header_Map;
-      Status : out COSE_Status)
-     with Pre => Idx >= 1;
+   --  RFC 9052 uses an empty bstr in the cryptographic structure whenever
+   --  the wire header is an empty map.
+   function Protected_Length (Data : Byte_Array) return Offset
+     with Pre => Data'First >= 0 and then Data'Last <= CBOR.Decoding.Max_Data_Length,
+          Post => Protected_Length'Result in 0 .. Data'Length;
+
+   type Header_Use is (Body_Protected, Recipient_Protected, Unprotected);
+
+   --  Read one complete header map and advance Next to the following byte.
+   procedure Read_Header_Map
+     (Data : Byte_Array; Context : Header_Use; Hdr : out Header_Map;
+      IV : out CBOR.String_Ref; Next : out Offset; Status : out COSE_Status)
+     with Always_Terminates,
+          Pre => Data'First >= 0 and then Data'Last <= CBOR.Decoding.Max_Data_Length,
+          Post => Hdr.Crit_Count <= Max_Crit_Labels;
+
+   procedure Read_Unprotected
+     (Data : Byte_Array; R : CBOR.Decode_All_Result; Idx : in out CBOR.Item_Count;
+      Hdr : out Header_Map; IV : out CBOR.String_Ref; Status : out COSE_Status)
+     with Pre => Idx >= 1 and then Data'First >= 0 and then Data'Last <= CBOR.Decoding.Max_Data_Length;
+
+   procedure Read_Unprotected
+     (Data : Byte_Array; R : CBOR.Decode_All_Result; Idx : in out CBOR.Item_Count;
+      Hdr : out Header_Map; Status : out COSE_Status)
+     with Pre => Idx >= 1 and then Data'First >= 0 and then Data'Last <= CBOR.Decoding.Max_Data_Length;
+
+   --  Reconcile the public record with the bytes covered by the signature,
+   --  MAC or AEAD. Callers may construct these records directly.
+   function Check_Headers
+     (Encoded : Byte_Array; Length : Offset; Cached, Unprot : Header_Map;
+      Context : Header_Use := Body_Protected) return COSE_Status
+     with Pre => Encoded'First = 1 and then Encoded'Last <= CBOR.Decoding.Max_Data_Length;
 
    --  Runtime-safe check that a CBOR String_Ref points inside a Data
    --  buffer.  Mirrors the logic of the Ghost function

@@ -327,6 +327,11 @@ package body COSE.Sign1 is
       Structure_Len : Offset;
       S             : COSE_Status;
    begin
+      Status := Check_Headers (Msg.Protected_Encoded, Msg.Protected_Len,
+                               Msg.Protected_Header, Msg.Unprotected_Header);
+      if Status /= COSE_OK then
+         return;
+      end if;
       --  Verify algorithm
       if Msg.Protected_Header.Alg /= Alg_EdDSA then
          Status := COSE_Err_Invalid_Algorithm;
@@ -594,7 +599,7 @@ package body COSE.Sign1 is
                begin
                   Msg.Protected_Encoded (1 .. Prot_Ref.Length) :=
                     Prot_Bytes;
-                  Msg.Protected_Len := Prot_Ref.Length;
+                  Msg.Protected_Len := Protected_Length (Prot_Bytes);
 
                   declare
                      HS : COSE_Status;
@@ -618,7 +623,7 @@ package body COSE.Sign1 is
          Idx := Idx + 1;
 
          --  Element 2: unprotected header (map)
-         Parse_Unprotected_Alg (R, Idx, Msg.Unprotected_Header, Status);
+         Read_Unprotected (Data, R, Idx, Msg.Unprotected_Header, Status);
          if Status /= COSE_OK then
             return;
          end if;

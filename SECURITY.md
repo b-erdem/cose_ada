@@ -36,23 +36,18 @@ MAC, and encryption. It delegates the cryptographic primitives to
 audited external crates (SPARKNaCl for Ed25519 and ChaCha20-Poly1305,
 `hmac_ada` for HMAC-SHA-256/512).
 
-- **Algorithm enforcement on verify**: each verify procedure checks
-  that the decoded protected-header `alg` identifies the algorithm
-  it implements. Example: `COSE.Sign1.Verify` rejects any protected
-  header whose `alg` is not `Alg_EdDSA` with
-  `COSE_Err_Invalid_Algorithm`. A tampered unprotected `alg` cannot
-  change the algorithm used because the decoder reads `alg` only
-  from the protected header.
-- **`crit` header enforcement (RFC 9052 §3.1)**: each verify and
-  decrypt path calls `COSE.Headers.Validate_Crit` on the protected
-  header it just decoded. Any label inside `crit` that the recipient
-  does not recognise (currently any value outside the standard COSE
-  common-headers range 1..6) causes the operation to fail with
-  `COSE_Err_Critical_Unknown` before any cryptographic check runs.
-  The decoder caps `crit` arrays at `Max_Crit_Labels` (16) entries
-  and rejects oversized arrays with `COSE_Err_Invalid_Message`. The
-  encoder does not emit `crit` because the library only produces
-  algorithms that are themselves common-header labels.
+- Verification and decryption check the protected bytes against the parsed
+  algorithm and critical labels, including for caller-constructed records.
+  MAC and MAC0 retain their unprotected algorithm fallback for an empty
+  protected map.
+- A critical label must occur in the same protected map and its operation
+  must process it. This profile supports critical `alg` on MAC, AEAD and
+  signature layers that select the algorithm. COSE_Sign selects it on
+  the signer. Direct-key recipients support no critical parameters.
+  The decoder rejects duplicate map keys, empty critical arrays and
+  `crit` in an unprotected map. It skips complete optional extension
+  values. Labels may be integers or definite-length UTF-8 text strings.
+  [RFC 9052 §3.1](https://www.rfc-editor.org/rfc/rfc9052.html#section-3.1)
 - **Structured errors**: every public procedure returns a
   `COSE_Status` value; a malformed CBOR input, unrecognised algorithm,
   unknown `crit` label, length overflow, or signature failure produces
