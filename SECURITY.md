@@ -6,8 +6,8 @@ Only the latest released minor version receives security fixes.
 
 | Version | Supported |
 | ------- | --------- |
-| 0.1.x   | yes       |
-| < 0.1   | no        |
+| 0.2.x   | yes       |
+| < 0.2   | no        |
 
 ## Reporting a Vulnerability
 
@@ -60,7 +60,7 @@ audited external crates (SPARKNaCl for Ed25519 and ChaCha20-Poly1305,
   `Max_Signature_Length`, `Max_Message_Length` etc. bound every
   Storage_Array slice the library touches.
 
-### Known limitations (as of v0.1.0)
+### Known limitations (as of v0.2.0)
 
 - **Full SPARK proof is not complete.** The current posture is flow
   analysis only. The `alire.toml` `long-description` previously
@@ -70,7 +70,7 @@ audited external crates (SPARKNaCl for Ed25519 and ChaCha20-Poly1305,
 - **Counter signatures (RFC 9054) are not implemented.**
 - **ES256 / ECDSA-P-256 signing and verification are not yet
   integrated** with `p256_ada`; the algorithm identifier encode /
-  decode works, but the signature path is not wired up in v0.1.0.
+  decode works, but the signature path is not wired up in v0.2.0.
 - **No formal constant-time claim**. Constant-time behaviour is
   inherited from SPARKNaCl and `hmac_ada`; `cose_ada` adds no
   secret-dependent branches of its own but does not formally verify

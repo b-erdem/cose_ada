@@ -2,7 +2,7 @@
 #ifndef COSE_ADA_CONFIG_H
 #define COSE_ADA_CONFIG_H
 
-#define CRATE_VERSION "0.1.0"
+#define CRATE_VERSION "0.2.0"
 #define CRATE_NAME "cose_ada"
 
 #define ALIRE_HOST_OS "macos"

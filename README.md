@@ -10,10 +10,10 @@ No heap allocation, suitable for embedded and safety-critical systems.
   `COSE_Mac`, `COSE_Encrypt0`, `COSE_Encrypt`.
 - Algorithms:
   - EdDSA / Ed25519 (alg -8) — signing, via SPARKNaCl.
-  - HMAC-SHA-256 (alg 5) and HMAC-SHA-512 (alg 4) — MAC, via
+  - HMAC-SHA-256 (alg 5) and HMAC-SHA-512 (alg 7) — MAC, via
     [hmac_ada](https://github.com/b-erdem/hmac_ada).
   - ChaCha20-Poly1305 (alg 24) — AEAD, via SPARKNaCl.
-  - ES256 / ECDSA P-256 (alg -7) — encode/decode only in v0.1.0;
+  - ES256 / ECDSA P-256 (alg -7) — encode/decode only in v0.2.0;
     sign/verify integration with `p256_ada` is on the roadmap.
 - Canonical `Sig_structure` built exactly per RFC 9052 §4.4.
 - Strict bounds checking: protected header length, payload length,

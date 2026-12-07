@@ -3,7 +3,7 @@ with "cbor_ada.gpr";
 with "hmac_ada.gpr";
 with "sparknacl.gpr";
 abstract project Cose_Ada_Config is
-   Crate_Version := "0.1.0";
+   Crate_Version := "0.2.0";
    Crate_Name := "cose_ada";
 
    Alire_Host_OS := "macos";
