@@ -272,6 +272,22 @@ package body COSE.Encrypt is
    begin
       Plaintext := [others => 0];
       Plaintext_Length := 0;
+      Status := Check_Headers (Msg.Protected_Encoded, Msg.Protected_Len,
+                               Msg.Protected_Header, Msg.Unprotected_Header);
+      if Status /= COSE_OK then
+         return;
+      end if;
+      for I in 1 .. Msg.Recipient_Count loop
+         declare
+            R : COSE_Recipient renames Msg.Recipients (Recipient_Index (I));
+         begin
+            Status := Check_Headers (R.Protected_Encoded, R.Protected_Len,
+                                     R.Protected_Header, R.Unprotected_Header, Recipient_Protected);
+            if Status /= COSE_OK then
+               return;
+            end if;
+         end;
+      end loop;
 
       if Msg.Protected_Header.Alg /= Alg_ChaCha20_Poly then
          Status := COSE_Err_Invalid_Algorithm; return;
@@ -567,7 +583,7 @@ package body COSE.Encrypt is
                   HS : COSE_Status;
                begin
                   Msg.Protected_Encoded (1 .. Prot_Ref.Length) := Prot_Bytes;
-                  Msg.Protected_Len := Prot_Ref.Length;
+                  Msg.Protected_Len := Protected_Length (Prot_Bytes);
                   COSE.Headers.Decode_Protected
                     (Prot_Bytes, Msg.Protected_Header, HS);
                   if HS /= COSE_OK then Status := HS; return; end if;
@@ -579,77 +595,19 @@ package body COSE.Encrypt is
          end if;
          Idx := Idx + 1;
 
-         --  Element 2: unprotected header with IV
-         if Idx > R.Count then
-            Status := COSE_Err_Invalid_Message; return;
-         end if;
-         if R.Items (Idx).Kind /= MT_Map then
-            Status := COSE_Err_Invalid_Message; return;
-         end if;
          declare
-            Map_Count : constant UInt64 := R.Items (Idx).Map_Count;
-            Pairs     : UInt64 := Map_Count;
+            IV : CBOR.String_Ref;
          begin
-            if Idx = Item_Count'Last then
-               Status := COSE_Err_Invalid_Message; return;
+            Read_Unprotected (Data, R, Idx, Msg.Unprotected_Header, IV, Status);
+            if Status /= COSE_OK then
+               return;
+            elsif IV.Length > Max_IV_Length then
+               Status := COSE_Err_Buffer_Too_Small;
+               return;
+            elsif IV.Length > 0 and then Ref_Is_Valid (Data, IV) then
+               Msg.IV (1 .. IV.Length) := Get_String (Data, IV);
+               Msg.IV_Length := IV.Length;
             end if;
-            Idx := Idx + 1;
-
-            while Pairs > 0 loop
-               pragma Loop_Invariant (Idx >= 1);
-               if Idx > R.Count then
-                  Status := COSE_Err_Invalid_Message; return;
-               end if;
-
-               if R.Items (Idx).Kind = MT_Unsigned_Integer
-                 and then R.Items (Idx).UInt_Value =
-                   UInt64 (Headers.Label_IV)
-               then
-                  if Idx = Item_Count'Last then
-                     Status := COSE_Err_Invalid_Message; return;
-                  end if;
-                  Idx := Idx + 1;
-                  if Idx > R.Count then
-                     Status := COSE_Err_Invalid_Message; return;
-                  end if;
-
-                  if R.Items (Idx).Kind = MT_Byte_String then
-                     declare
-                        IV_Ref : constant String_Ref :=
-                          R.Items (Idx).BS_Ref;
-                     begin
-                        if IV_Ref.Length > Max_IV_Length then
-                           Status := COSE_Err_Buffer_Too_Small; return;
-                        end if;
-                        if IV_Ref.Length > 0
-                          and then Ref_Is_Valid (Data, IV_Ref)
-                        then
-                           declare
-                              IV_Bytes : constant Byte_Array :=
-                                Get_String (Data, IV_Ref);
-                           begin
-                              Msg.IV (1 .. IV_Ref.Length) := IV_Bytes;
-                              Msg.IV_Length := IV_Ref.Length;
-                           end;
-                        end if;
-                     end;
-                  end if;
-               else
-                  if Idx = Item_Count'Last then
-                     Status := COSE_Err_Invalid_Message; return;
-                  end if;
-                  Idx := Idx + 1;
-                  if Idx > R.Count then
-                     Status := COSE_Err_Invalid_Message; return;
-                  end if;
-               end if;
-
-               if Idx = Item_Count'Last then
-                  Status := COSE_Err_Invalid_Message; return;
-               end if;
-               Idx := Idx + 1;
-               Pairs := Pairs - 1;
-            end loop;
          end;
 
          --  Element 3: ciphertext
@@ -745,6 +703,16 @@ package body COSE.Encrypt is
                            RP_Bytes : constant Byte_Array :=
                              Get_String (Data, RP_Ref);
                         begin
+                           declare
+                              IV : CBOR.String_Ref;
+                              Next : Offset;
+                           begin
+                              Read_Header_Map (RP_Bytes, Recipient_Protected,
+                                               Msg.Recipients (R_Idx).Protected_Header, IV, Next, Status);
+                              if Status /= COSE_OK then
+                                 return;
+                              end if;
+                           end;
                            Msg.Recipients (R_Idx).Protected_Encoded
                              (1 .. RP_Ref.Length) := RP_Bytes;
                            Msg.Recipients (R_Idx).Protected_Len :=
@@ -757,28 +725,10 @@ package body COSE.Encrypt is
                   end if;
                   Idx := Idx + 1;
 
-                  --  Recipient unprotected (skip map)
-                  if Idx > R.Count then
-                     Status := COSE_Err_Invalid_Message; return;
+                  Read_Unprotected (Data, R, Idx, Msg.Recipients (R_Idx).Unprotected_Header, Status);
+                  if Status /= COSE_OK then
+                     return;
                   end if;
-                  if R.Items (Idx).Kind /= MT_Map then
-                     Status := COSE_Err_Invalid_Message; return;
-                  end if;
-                  declare
-                     Skip : CBOR.UInt64 := R.Items (Idx).Map_Count * 2;
-                  begin
-                     if Idx = Item_Count'Last then
-                        Status := COSE_Err_Invalid_Message; return;
-                     end if;
-                     Idx := Idx + 1;
-                     while Skip > 0 loop
-                        if Idx > R.Count or else Idx = Item_Count'Last then
-                           Status := COSE_Err_Invalid_Message; return;
-                        end if;
-                        Idx := Idx + 1;
-                        Skip := Skip - 1;
-                     end loop;
-                  end;
 
                   --  Recipient ciphertext
                   if Idx > R.Count then

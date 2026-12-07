@@ -266,6 +266,11 @@ package body COSE.Mac0 is
       Structure_Len : Offset;
       S             : COSE_Status;
    begin
+      Status := Check_Headers (Msg.Protected_Encoded, Msg.Protected_Len,
+                               Msg.Protected_Header, Msg.Unprotected_Header);
+      if Status /= COSE_OK then
+         return;
+      end if;
       --  Verify algorithm
       if Msg_Alg /= Alg_HS256 and then Msg_Alg /= Alg_HS512 then
          Status := COSE_Err_Invalid_Algorithm;
@@ -552,7 +557,7 @@ package body COSE.Mac0 is
                begin
                   Msg.Protected_Encoded (1 .. Prot_Ref.Length) :=
                     Prot_Bytes;
-                  Msg.Protected_Len := Prot_Ref.Length;
+                  Msg.Protected_Len := Protected_Length (Prot_Bytes);
 
                   --  Decode the protected header map
                   declare
@@ -566,14 +571,6 @@ package body COSE.Mac0 is
                      end if;
                   end;
 
-                  --  RFC 9052: "If there are no protected attributes,
-                  --  a zero-length byte string MUST be used."
-                  --  Normalize: if the protected map decoded as empty
-                  --  (e.g., A0 = empty CBOR map), use zero-length for
-                  --  the MAC_structure computation.
-                  if Msg.Protected_Header.Alg = Alg_None then
-                     Msg.Protected_Len := 0;
-                  end if;
                end;
             else
                Msg.Protected_Len := 0;
@@ -586,7 +583,7 @@ package body COSE.Mac0 is
          Idx := Idx + 1;
 
          --  Element 2: unprotected header (map)
-         Parse_Unprotected_Alg (R, Idx, Msg.Unprotected_Header, Status);
+         Read_Unprotected (Data, R, Idx, Msg.Unprotected_Header, Status);
          if Status /= COSE_OK then
             return;
          end if;

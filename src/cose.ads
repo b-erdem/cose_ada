@@ -33,7 +33,7 @@ package COSE is
    --  Negative values are encoded as CBOR negative integers.
    type Algorithm_Id is
      (Alg_HS256,          --  HMAC-SHA-256, CBOR value  5
-      Alg_HS512,          --  HMAC-SHA-512, CBOR value  4  (stretch)
+      Alg_HS512,          --  HMAC-SHA-512, CBOR value  7  (stretch)
       Alg_EdDSA,          --  EdDSA,        CBOR value -8
       Alg_ES256,          --  ECDSA/P-256,  CBOR value -7  (stretch)
       Alg_ChaCha20_Poly,  --  ChaCha20/Poly1305, CBOR value 24
@@ -277,5 +277,10 @@ package COSE is
                               Buf.Length = Buf.Length'Old + Chunk'Length
                             else
                               Buf.Length = Buf.Length'Old);
+
+private
+
+   --  IANA COSE Algorithms registry, HMAC 512/512.
+   HMAC_512_512_Id : constant := 7;
 
 end COSE;

@@ -39,12 +39,15 @@ print(f"  protected_hex: {protected_encoded.hex()}")
 print()
 
 # ---- COSE_Mac0 (HS512) ----
-protected_512 = cbor2.dumps({1: 7})  # alg: HS512 = CBOR value 7?
-# Actually HS512 = 7 in some registries but our code uses 4
-# Let's check: our code has Alg_HS512 -> CBOR value 7 in headers codec
-# Actually let's check the headers encoding. In our code:
-# Alg_HS256 -> 5, Alg_HS512 -> 7? Let me use what our library encodes.
-# For now, let's just verify Mac0 with HS256.
+# RFC 9053 section 3.1 assigns HMAC 512/512 the identifier 7.
+key_512 = bytes(range(64))
+protected_512 = cbor2.dumps({1: 7})
+structure_512 = cbor2.dumps(["MAC0", protected_512, b"", payload])
+tag_512 = hmac.digest(key_512, structure_512, "sha512")
+msg_512 = cbor2.CBORTag(17, [protected_512, {}, payload, tag_512])
+print("COSE_Mac0_HS512:")
+print(cbor2.dumps(msg_512).hex())
+print()
 
 # ---- COSE_Sign1 (EdDSA) ----
 # We can't easily sign with Ed25519 from pure Python cose lib matching our seed,
